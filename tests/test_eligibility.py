@@ -66,9 +66,16 @@ class TestEligibilityEngine(unittest.TestCase):
         self.assertEqual(status("DEMO-KA-SSP", state="Kerala"), "Not Eligible")
 
     def test_rural_first_graduate_scheme(self):
-        self.assertEqual(status("DEMO-KA-RURAL", area_type="Rural"), "Eligible")
+        rural = {"area_type": "Rural", "occupation": "Agriculture / Farmer"}
+        self.assertEqual(status("DEMO-KA-RURAL", **rural), "Eligible")
         self.assertEqual(status("DEMO-KA-RURAL"), "Not Eligible")
-        self.assertEqual(status("DEMO-KA-RURAL", area_type="Rural", first_graduate=False), "Not Eligible")
+        self.assertEqual(status("DEMO-KA-RURAL", **rural, first_graduate=False), "Not Eligible")
+
+    def test_age_occupation_and_course_are_checked(self):
+        self.assertEqual(status("DEMO-UMANG-DIGITAL", age=30), "Eligible")
+        self.assertEqual(status("DEMO-UMANG-DIGITAL", age=31), "Not Eligible")
+        self.assertEqual(status("DEMO-KA-RURAL", area_type="Rural"), "Not Eligible")
+        self.assertEqual(status("DEMO-AICTE-GIRLS", course="B.Com"), "Not Eligible")
 
     def test_results_explain_passed_and_failed_conditions(self):
         result = evaluate_scheme({**STUDENT, "income": 300000}, SCHEMES["DEMO-KA-SSP"])

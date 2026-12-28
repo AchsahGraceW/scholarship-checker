@@ -134,69 +134,61 @@ function initPasswordToggles() {
  */
 function initScholarshipFilters() {
   const searchInput = document.getElementById("schemeSearch");
-  const typeSelect = document.getElementById("filterType");
-  const stateSelect = document.getElementById("filterState");
-  const incomeSelect = document.getElementById("filterIncome");
-  const resetBtn = document.getElementById("resetFilters");
   const schemeItems = document.querySelectorAll(".scheme-item");
+  if (!schemeItems.length || !searchInput) return;
+
+  const ids = ["filterType", "filterState", "filterEducation", "filterCategory",
+               "filterAge", "filterOccupation", "filterIncome"];
+  const controls = [searchInput].concat(ids.map((id) => document.getElementById(id)));
+  const [, typeSelect, stateSelect, educationSelect, categorySelect, ageInput,
+         occupationSelect, incomeSelect] = controls;
+  const resetBtn = document.getElementById("resetFilters");
   const countEl = document.getElementById("resultsCount");
   const emptyState = document.getElementById("noResultsState");
 
-  if (!schemeItems.length || !searchInput) return;
+  // An empty list means the scheme has no rule on that field, so anyone matches.
+  function allows(list, value) {
+    if (!value || !list) return true;
+    return list.toLowerCase().split(",").map((item) => item.trim()).includes(value.toLowerCase());
+  }
 
   function applyFilters() {
     const query = searchInput.value.trim().toLowerCase();
-    const selectedType = typeSelect ? typeSelect.value : "";
-    const selectedState = stateSelect ? stateSelect.value : "";
-    const selectedIncome = incomeSelect ? incomeSelect.value : "";
+    const age = Number(ageInput.value || 0);
+    const income = Number(incomeSelect.value || 0);
     let visibleCount = 0;
 
     schemeItems.forEach(function (card) {
-      const text = card.dataset.search || "";
-      const type = card.dataset.type || "";
-      const state = card.dataset.state || "";
-      const maxIncome = Number(card.dataset.maxIncome || 0);
+      const data = card.dataset;
+      const state = data.state === "All India" ? "" : data.state;
+      const maxIncome = Number(data.maxIncome || 0);
 
-      const matchesQuery = !query || text.includes(query);
-      const matchesType = !selectedType || type === selectedType;
-      const matchesState =
-        !selectedState ||
-        state.toLowerCase() === selectedState.toLowerCase() ||
-        state.toLowerCase() === "all india";
+      const visible =
+        (!query || (data.search || "").includes(query)) &&
+        (!typeSelect.value || data.type === typeSelect.value) &&
+        allows(state, stateSelect.value) &&
+        allows(data.education, educationSelect.value) &&
+        allows(data.categories, categorySelect.value) &&
+        allows(data.occupations, occupationSelect.value) &&
+        (!age || ((!data.minAge || age >= Number(data.minAge)) && (!data.maxAge || age <= Number(data.maxAge)))) &&
+        (!income || maxIncome === 0 || maxIncome >= income);
 
-      let matchesIncome = true;
-      if (selectedIncome) {
-        const limit = Number(selectedIncome);
-        matchesIncome = maxIncome === 0 || maxIncome >= limit;
-      }
-
-      if (matchesQuery && matchesType && matchesState && matchesIncome) {
-        card.classList.remove("d-none");
-        visibleCount += 1;
-      } else {
-        card.classList.add("d-none");
-      }
+      card.classList.toggle("d-none", !visible);
+      if (visible) visibleCount += 1;
     });
 
-    if (countEl) {
-      countEl.textContent = visibleCount;
-    }
-    if (emptyState) {
-      emptyState.classList.toggle("d-none", visibleCount > 0);
-    }
+    if (countEl) countEl.textContent = visibleCount;
+    if (emptyState) emptyState.classList.toggle("d-none", visibleCount > 0);
   }
 
-  searchInput.addEventListener("input", applyFilters);
-  if (typeSelect) typeSelect.addEventListener("change", applyFilters);
-  if (stateSelect) stateSelect.addEventListener("change", applyFilters);
-  if (incomeSelect) incomeSelect.addEventListener("change", applyFilters);
+  controls.forEach(function (control) {
+    control.addEventListener("input", applyFilters);
+    control.addEventListener("change", applyFilters);
+  });
 
   if (resetBtn) {
     resetBtn.addEventListener("click", function () {
-      searchInput.value = "";
-      if (typeSelect) typeSelect.value = "";
-      if (stateSelect) stateSelect.value = "";
-      if (incomeSelect) incomeSelect.value = "";
+      controls.forEach((control) => { control.value = ""; });
       applyFilters();
     });
   }

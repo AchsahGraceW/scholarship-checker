@@ -158,12 +158,14 @@ DEMO_SCHEMES = [
             "Annual family income from all sources should not exceed ₹8,00,000 (Demo).",
             "Minimum 60% marks in the qualifying examination (Demo).",
             "Applicable across all Indian states (Demo).",
+            "Enrolled in a Diploma (Engineering) or B.E. / B.Tech course (Demo).",
         ]),
         "rules": [
             ("gender", "=", "Female"),
             ("education_level", "in", "Diploma, Undergraduate"),
             ("income", "<=", "800000"),
             ("marks", ">=", "60"),
+            ("course", "in", "Diploma - Engineering, B.E. / B.Tech"),
         ],
         "documents": [
             "Class 10 and Class 12 / ITI Marks Sheets",
@@ -310,11 +312,13 @@ DEMO_SCHEMES = [
             "Annual family income must be ₹3,50,000 or below (Demo).",
             "Open to students enrolled in professional, science, or engineering courses (Demo).",
             "Available to students across India (Demo).",
+            "Course must be engineering, science or medical (Demo).",
         ]),
         "rules": [
             ("education_level", "in", "Undergraduate, Postgraduate"),
             ("income", "<=", "350000"),
             ("marks", ">=", "75"),
+            ("course", "in", "B.E. / B.Tech, B.Sc, MBBS / Medical, M.Tech, M.Sc"),
         ],
         "documents": [
             "Academic Marks Cards (SSLC, PUC / Degree)",
@@ -357,11 +361,13 @@ DEMO_SCHEMES = [
             "Students pursuing Diploma, Undergraduate, or Postgraduate courses (Demo).",
             "Annual family income up to ₹6,00,000 (Demo).",
             "Open to students from both rural and urban areas across India (Demo).",
+            "Aged 30 years or below (Demo).",
         ]),
         "rules": [
             ("education_level", "in", "Diploma, Undergraduate, Postgraduate"),
             ("income", "<=", "600000"),
             ("marks", ">=", "45"),
+            ("age", "<=", "30"),
         ],
         "documents": [
             "Aadhaar Card / Government ID",
@@ -405,6 +411,7 @@ DEMO_SCHEMES = [
             "First graduate in the immediate family pursuing UG / Diploma (Demo).",
             "Annual family income does not exceed ₹3,00,000 (Demo).",
             "Minimum 55% in the previous qualifying exam (Demo).",
+            "Parent or guardian works in agriculture or daily-wage labour (Demo).",
         ]),
         "rules": [
             ("state", "=", "Karnataka"),
@@ -413,6 +420,7 @@ DEMO_SCHEMES = [
             ("marks", ">=", "55"),
             ("area_type", "=", "Rural"),
             ("first_graduate", "=", "yes"),
+            ("occupation", "in", "Agriculture / Farmer, Daily Wage / Labour"),
         ],
         "documents": [
             "Rural Study Certificate (10 years / applicable period)",

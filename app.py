@@ -225,12 +225,10 @@ def scholarships():
     """Scholarship Listing Page with real-time search & filtering."""
     schemes, _, data_notice = load_schemes(active_only=True)
     scheme_types = sorted({s.scheme_type for s in schemes})
-    states = sorted({s.eligible_states for s in schemes if s.eligible_states})
     return render_template(
         "scholarships.html",
         schemes=schemes,
         scheme_types=scheme_types,
-        states=states,
         data_notice=data_notice,
     )
 

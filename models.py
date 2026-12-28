@@ -203,6 +203,18 @@ class Scheme(db.Model):
         return self._allowed("gender") or "All"
 
     @property
+    def eligible_occupations(self):
+        return self._allowed("occupation") or None
+
+    @property
+    def min_age(self):
+        return self._limit("age", ">=")
+
+    @property
+    def max_age(self):
+        return self._limit("age", "<=")
+
+    @property
     def max_annual_income(self):
         return self._limit("income", "<=")
 

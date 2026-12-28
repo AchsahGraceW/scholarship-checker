@@ -39,14 +39,14 @@
     <!-- Search & Filter Bar -->
     <div class="sc-card p-4 mb-4">
       <div class="row g-3 align-items-end">
-        <div class="col-lg-4">
+        <div class="col-lg-6">
           <label for="schemeSearch" class="form-label small">Search Scholarships</label>
           <div class="input-group">
             <span class="input-group-text bg-light"><i class="bi bi-search text-primary"></i></span>
             <input type="text" id="schemeSearch" class="form-control" placeholder="Search by name, keyword, category..." />
           </div>
         </div>
-        <div class="col-md-4 col-lg-3">
+        <div class="col-6 col-lg-3">
           <label for="filterType" class="form-label small">Scheme Type</label>
           <select id="filterType" class="form-select">
             <option value="">All Types</option>
@@ -55,16 +55,47 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-4 col-lg-2">
+        <div class="col-6 col-lg-3">
           <label for="filterState" class="form-label small">State</label>
           <select id="filterState" class="form-select">
             <option value="">All States</option>
-            {% for st in states %}
-              <option value="{{ st }}">{{ st }}</option>
+            {% for opt in choices['state'] %}
+              <option value="{{ opt }}">{{ opt }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-4 col-lg-2">
+        <div class="col-6 col-lg-3">
+          <label for="filterEducation" class="form-label small">Education Level</label>
+          <select id="filterEducation" class="form-select">
+            <option value="">Any Level</option>
+            {% for opt in choices['education_level'] %}
+              <option value="{{ opt }}">{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-lg-3">
+          <label for="filterCategory" class="form-label small">Category</label>
+          <select id="filterCategory" class="form-select">
+            <option value="">Any Category</option>
+            {% for opt in choices['category'] %}
+              <option value="{{ opt }}">{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-lg-3">
+          <label for="filterAge" class="form-label small">Your Age</label>
+          <input type="number" id="filterAge" class="form-control" min="5" max="60" placeholder="Any age" />
+        </div>
+        <div class="col-6 col-lg-3">
+          <label for="filterOccupation" class="form-label small">Parent Occupation</label>
+          <select id="filterOccupation" class="form-select">
+            <option value="">Any Occupation</option>
+            {% for opt in choices['occupation'] %}
+              <option value="{{ opt }}">{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-lg-3">
           <label for="filterIncome" class="form-label small">Your Income</label>
           <select id="filterIncome" class="form-select">
             <option value="">Any Income</option>
@@ -74,9 +105,9 @@
             <option value="800000">Up to ₹8,00,000</option>
           </select>
         </div>
-        <div class="col-lg-1 d-grid">
-          <button type="button" id="resetFilters" class="btn btn-sc-outline" title="Reset Filters">
-            <i class="bi bi-arrow-counterclockwise"></i>
+        <div class="col-12 d-flex justify-content-end">
+          <button type="button" id="resetFilters" class="btn btn-sc-outline btn-sm">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset filters
           </button>
         </div>
       </div>
@@ -97,6 +128,11 @@
         data-type="{{ scheme.scheme_type }}"
         data-state="{{ scheme.eligible_states or 'All India' }}"
         data-max-income="{{ scheme.max_annual_income | int if scheme.max_annual_income else 0 }}"
+        data-categories="{{ scheme.eligible_categories or '' }}"
+        data-education="{{ scheme.eligible_education_levels or '' }}"
+        data-occupations="{{ scheme.eligible_occupations or '' }}"
+        data-min-age="{{ scheme.min_age or '' }}"
+        data-max-age="{{ scheme.max_age or '' }}"
       >
         <div class="sc-card sc-card-hover p-4 h-100 d-flex flex-column">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
