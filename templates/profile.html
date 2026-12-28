@@ -50,15 +50,6 @@
                 <input type="email" class="form-control bg-light" id="email" value="{{ student.email }}" readonly />
               </div>
               <div class="col-md-4">
-                <label for="mobile_number" class="form-label">Mobile Number <span class="text-danger">*</span></label>
-                <input type="tel" class="form-control" id="mobile_number" name="mobile_number" value="{{ student.mobile_number }}" maxlength="10" pattern="[6-9][0-9]{9}" required />
-                <div class="invalid-feedback">Enter a valid 10-digit Indian mobile number.</div>
-              </div>
-              <div class="col-md-4">
-                <label for="date_of_birth" class="form-label">Date of Birth</label>
-                <input type="date" class="form-control" id="date_of_birth" name="date_of_birth" value="{{ profile.date_of_birth.isoformat() if profile and profile.date_of_birth else '' }}" />
-              </div>
-              <div class="col-md-4">
                 <label for="age" class="form-label">Age <span class="text-danger">*</span></label>
                 <input type="number" class="form-control" id="age" name="age" min="5" max="60" value="{{ profile.age if profile and profile.age is not none else '' }}" required />
                 <div class="invalid-feedback">Enter a valid age between 5 and 60.</div>
@@ -103,20 +94,6 @@
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Please select your course.</div>
-              </div>
-              <div class="col-md-4">
-                <label for="year_of_study" class="form-label">Year of Study</label>
-                <select class="form-select" id="year_of_study" name="year_of_study">
-                  <option value="">Select year</option>
-                  {% for yr in ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Final Year'] %}
-                    <option value="{{ yr }}" {% if profile and profile.year_of_study == yr %}selected{% endif %}>{{ yr }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="col-md-8">
-                <label for="institution_name" class="form-label">School / College / University Name <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" id="institution_name" name="institution_name" value="{{ profile.institution_name if profile and profile.institution_name else '' }}" required />
-                <div class="invalid-feedback">Institution name is required.</div>
               </div>
               <div class="col-md-4">
                 <label for="marks" class="form-label">Previous Exam Percentage (%) <span class="text-danger">*</span></label>
@@ -195,16 +172,6 @@
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Please select your state.</div>
-              </div>
-              <div class="col-md-6">
-                <label for="district" class="form-label">District</label>
-                <input type="text" class="form-control" id="district" name="district" value="{{ profile.district if profile and profile.district else '' }}" placeholder="e.g., Bengaluru Urban" />
-              </div>
-              <div class="col-12">
-                <div class="form-check form-switch mt-1">
-                  <input class="form-check-input" type="checkbox" role="switch" id="disability_status" name="disability_status" {% if profile and profile.disability_status %}checked{% endif %} />
-                  <label class="form-check-label small" for="disability_status">Person with Benchmark Disability (PwD)</label>
-                </div>
               </div>
             </div>
           </div>

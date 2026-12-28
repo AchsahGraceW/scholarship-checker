@@ -445,23 +445,17 @@ DEMO_SCHEMES = [
 DEMO_STUDENT = {
     "full_name": "Ananya R (Demo Student)",
     "email": "student.demo@scholarconnect.edu.in",
-    "mobile_number": "9876543210",
     "password_plain": "Student@123",
     "role": "student",
     "is_demo_data": True,
     "profile": {
-        "date_of_birth": date(2005, 6, 15),
         "age": 21,
         "gender": "Female",
         "category": "OBC",
-        "disability_status": False,
         "state": "Karnataka",
-        "district": "Bengaluru Urban",
         "area_type": "Urban",
         "education_level": "Undergraduate",
         "course": "B.E. / B.Tech",
-        "institution_name": "Dr. Ambedkar Institute of Technology, Bengaluru",
-        "year_of_study": "2nd Year",
         "marks": 84.50,
         "income": 220000,
         "occupation": "Salaried (Private)",
@@ -473,7 +467,6 @@ DEMO_STUDENT = {
 DEMO_ADMIN = {
     "full_name": "ScholarConnect Admin",
     "email": "admin@scholarconnect.edu.in",
-    "mobile_number": "9900000001",
     "password_plain": "Admin@123",
     "role": "admin",
     "is_demo_data": True,
@@ -516,7 +509,6 @@ def seed_database():
             user = User(
                 full_name=account["full_name"],
                 email=account["email"],
-                mobile_number=account["mobile_number"],
                 role=account["role"],
                 is_demo_data=True,
             )

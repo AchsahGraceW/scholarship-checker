@@ -66,7 +66,6 @@ login_manager.login_message = "Please log in to access this page."
 login_manager.login_message_category = "warning"
 
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MOBILE_REGEX = re.compile(r"^[6-9]\d{9}$")
 
 
 @login_manager.user_loader
@@ -145,16 +144,6 @@ def load_schemes(active_only=True):
     return preview_schemes(), False, message
 
 
-def parse_optional_float(value):
-    text_val = (value or "").strip()
-    if not text_val:
-        return None
-    try:
-        return float(text_val)
-    except ValueError:
-        return None
-
-
 def parse_optional_int(value):
     text_val = (value or "").strip()
     if not text_val:
@@ -173,6 +162,30 @@ def parse_optional_date(value):
         return datetime.strptime(text_val, "%Y-%m-%d").date()
     except ValueError:
         return None
+
+
+REQUIRED_CHOICE_FIELDS = (
+    "gender", "education_level", "course", "category", "state", "area_type", "occupation",
+)
+
+
+def validate_student_details(data):
+    """Server-side check of the details that eligibility rules use (report 5.5)."""
+    errors = [
+        f"Please choose a valid {FIELD_LABELS[field].lower()}."
+        for field in REQUIRED_CHOICE_FIELDS
+        if data.get(field) not in CHOICES[field]
+    ]
+    age = parse_optional_int(data.get("age"))
+    if age is None or not 5 <= age <= 60:
+        errors.append("Age must be a whole number between 5 and 60.")
+    marks = to_number(data.get("marks"))
+    if marks is None or not 0 <= marks <= 100:
+        errors.append("Marks must be between 0 and 100.")
+    income = to_number(data.get("income"))
+    if income is None or income < 0:
+        errors.append("Annual family income must be zero or more.")
+    return errors
 
 
 def _profile_to_dict(profile):
@@ -270,7 +283,6 @@ def register():
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
-        mobile_number = request.form.get("mobile_number", "").strip()
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
 
@@ -279,8 +291,6 @@ def register():
             errors.append("Full name must be at least 3 characters.")
         if not EMAIL_REGEX.match(email):
             errors.append("Please enter a valid email address.")
-        if not MOBILE_REGEX.match(mobile_number):
-            errors.append("Please enter a valid 10-digit Indian mobile number.")
         if len(password) < 6:
             errors.append("Password must be at least 6 characters long.")
         if password != confirm_password:
@@ -309,7 +319,6 @@ def register():
             user = User(
                 full_name=full_name,
                 email=email,
-                mobile_number=mobile_number,
                 role="student",
                 is_demo_data=False,
             )
@@ -439,49 +448,25 @@ def profile():
 
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
-        mobile_number = request.form.get("mobile_number", "").strip()
-        age = parse_optional_int(request.form.get("age"))
-        percentage = parse_optional_float(request.form.get("marks"))
-        income = parse_optional_float(request.form.get("income"))
-
+        details = {
+            key: request.form.get(key, "").strip()
+            for key in REQUIRED_CHOICE_FIELDS + ("age", "marks", "income")
+        }
+        errors = validate_student_details(details)
         if len(full_name) < 3:
-            flash("Full name must be at least 3 characters.", "danger")
-            return redirect(url_for("profile"))
-        if mobile_number and not MOBILE_REGEX.match(mobile_number):
-            flash("Please enter a valid 10-digit Indian mobile number.", "danger")
-            return redirect(url_for("profile"))
-        if age is not None and not (5 <= age <= 60):
-            flash("Age must be between 5 and 60.", "danger")
-            return redirect(url_for("profile"))
-        if percentage is not None and not (0 <= percentage <= 100):
-            flash("Previous exam percentage must be between 0 and 100.", "danger")
-            return redirect(url_for("profile"))
-        if income is not None and income < 0:
-            flash("Annual family income cannot be negative.", "danger")
+            errors.insert(0, "Full name must be at least 3 characters.")
+        if errors:
+            for error in errors:
+                flash(error, "danger")
             return redirect(url_for("profile"))
 
         try:
             current_user.full_name = full_name
-            if mobile_number:
-                current_user.mobile_number = mobile_number
-
-            student_profile.date_of_birth = parse_optional_date(request.form.get("date_of_birth"))
-            student_profile.age = age
-            student_profile.gender = request.form.get("gender", "").strip() or None
-            student_profile.category = request.form.get("category", "").strip() or None
-            student_profile.disability_status = bool(request.form.get("disability_status"))
-            student_profile.state = request.form.get("state", "").strip() or None
-            student_profile.district = request.form.get("district", "").strip() or None
-            student_profile.area_type = request.form.get("area_type", "").strip() or None
-
-            student_profile.education_level = request.form.get("education_level", "").strip() or None
-            student_profile.course = request.form.get("course", "").strip() or None
-            student_profile.institution_name = request.form.get("institution_name", "").strip() or None
-            student_profile.year_of_study = request.form.get("year_of_study", "").strip() or None
-            student_profile.marks = percentage
-
-            student_profile.income = income
-            student_profile.occupation = request.form.get("occupation", "").strip() or None
+            for field in REQUIRED_CHOICE_FIELDS:
+                setattr(student_profile, field, details[field])
+            student_profile.age = parse_optional_int(details["age"])
+            student_profile.marks = to_number(details["marks"])
+            student_profile.income = to_number(details["income"])
             student_profile.first_graduate = bool(request.form.get("first_graduate"))
             student_profile.is_demo_data = False
 
@@ -524,14 +509,12 @@ def eligibility():
             "first_graduate": bool(request.form.get("first_graduate")),
         }
 
-        # Basic server-side sanity checks
-        pct = parse_optional_float(student_data["marks"])
-        inc = parse_optional_float(student_data["income"])
-        if pct is None or not (0 <= pct <= 100):
-            flash("Please enter a valid percentage between 0 and 100.", "danger")
-            return render_template("eligibility.html", prefill=student_data), 400
-        if inc is None or inc < 0:
-            flash("Please enter a valid non-negative annual family income.", "danger")
+        errors = validate_student_details(student_data)
+        if len(student_data["name"]) < 2:
+            errors.insert(0, "Please enter your name.")
+        if errors:
+            for error in errors:
+                flash(error, "danger")
             return render_template("eligibility.html", prefill=student_data), 400
 
         schemes, _, _ = load_schemes(active_only=True)

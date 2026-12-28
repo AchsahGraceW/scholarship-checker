@@ -1,7 +1,7 @@
 /* =====================================================================
    ScholarConnect – Frontend JavaScript (Phase 1)
    Features:
-     1. Bootstrap 5 form validation + custom password/mobile checks
+     1. Bootstrap 5 form validation + custom password checks
      2. Password visibility toggle buttons
      3. Real-time search & multi-filter for Scholarship Listing page
      4. Optional eligibility sample filter helper
@@ -32,17 +32,6 @@ function initFormValidation() {
           confirmInput.setCustomValidity("Passwords do not match.");
         } else {
           confirmInput.setCustomValidity("");
-        }
-      }
-
-      // Custom rule: Indian 10-digit mobile number validation
-      const mobileInput = form.querySelector("#mobile_number");
-      if (mobileInput && mobileInput.value.trim() !== "") {
-        const mobilePattern = /^[6-9]\d{9}$/;
-        if (!mobilePattern.test(mobileInput.value.trim())) {
-          mobileInput.setCustomValidity("Please enter a valid 10-digit mobile number.");
-        } else {
-          mobileInput.setCustomValidity("");
         }
       }
 
@@ -89,12 +78,6 @@ function initFormValidation() {
       confirmField.addEventListener("input", validateMatch);
     }
 
-    const mobileField = form.querySelector("#mobile_number");
-    if (mobileField) {
-      mobileField.addEventListener("input", function () {
-        mobileField.setCustomValidity("");
-      });
-    }
   });
 }
 

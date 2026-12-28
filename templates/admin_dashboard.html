@@ -127,7 +127,6 @@
             <tr>
               <th>Full Name</th>
               <th>Email</th>
-              <th>Mobile</th>
               <th>State</th>
               <th>Profile</th>
             </tr>
@@ -137,7 +136,6 @@
             <tr>
               <td class="fw-semibold">{{ u.full_name }}</td>
               <td>{{ u.email }}</td>
-              <td>{{ u.mobile_number }}</td>
               <td>{{ u.profile.state if u.profile and u.profile.state else '—' }}</td>
               <td>
                 {% set pct = u.profile.completion_percentage() if u.profile else 0 %}
@@ -146,7 +144,7 @@
             </tr>
             {% else %}
             <tr>
-              <td colspan="5" class="text-center text-muted py-3">No students registered yet.</td>
+              <td colspan="4" class="text-center text-muted py-3">No students registered yet.</td>
             </tr>
             {% endfor %}
           </tbody>

@@ -32,7 +32,6 @@ class User(UserMixin, db.Model):
     id = db.Column("user_id", db.Integer, primary_key=True, autoincrement=True)
     full_name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(150), unique=True, nullable=False, index=True)
-    mobile_number = db.Column(db.String(15), nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False, default="student")  # 'student' or 'admin'
     is_active_account = db.Column("is_active", db.Boolean, nullable=False, default=True)
@@ -74,7 +73,7 @@ class User(UserMixin, db.Model):
 
 
 class StudentProfile(db.Model):
-    """Stores personal, educational, financial, category, and state details."""
+    """Only the details that eligibility rules use."""
 
     __tablename__ = "profiles"
 
@@ -87,20 +86,15 @@ class StudentProfile(db.Model):
     )
 
     # Personal details
-    date_of_birth = db.Column(db.Date, nullable=True)
     age = db.Column(db.Integer, nullable=True)
     gender = db.Column(db.String(20), nullable=True)
     category = db.Column(db.String(30), nullable=True)
-    disability_status = db.Column(db.Boolean, nullable=False, default=False)
     state = db.Column(db.String(60), nullable=True)
-    district = db.Column(db.String(80), nullable=True)
     area_type = db.Column(db.String(20), nullable=True)  # Rural / Urban
 
     # Educational details
     education_level = db.Column(db.String(60), nullable=True)
     course = db.Column(db.String(100), nullable=True)
-    institution_name = db.Column(db.String(180), nullable=True)
-    year_of_study = db.Column(db.String(30), nullable=True)
     marks = db.Column(db.Numeric(5, 2), nullable=True)
 
     # Financial / family details
@@ -126,9 +120,9 @@ class StudentProfile(db.Model):
             self.area_type,
             self.education_level,
             self.course,
-            self.institution_name,
             self.marks,
             self.income,
+            self.occupation,
         ]
         filled = sum(1 for value in fields if value is not None and str(value).strip() != "")
         return round((filled / len(fields)) * 100)
