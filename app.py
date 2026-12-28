@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from flask import (
     Flask,
     flash,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -112,13 +113,18 @@ def admin_required(view_func):
 
 
 def check_db_connection():
-    """Return (is_connected: bool, message: str)."""
+    """Return (is_connected: bool, message: str), cached once per request."""
+    cached = getattr(g, "_db_check_cache", None)
+    if cached is not None:
+        return cached
     try:
         db.session.execute(text("SELECT 1"))
-        return True, "Connected to MySQL database."
+        result = (True, "Connected to MySQL database.")
     except SQLAlchemyError as exc:
         db.session.rollback()
-        return False, f"MySQL not connected ({exc.__class__.__name__})."
+        result = (False, f"MySQL not connected ({exc.__class__.__name__}).")
+    g._db_check_cache = result
+    return result
 
 
 def load_schemes(active_only=True):
