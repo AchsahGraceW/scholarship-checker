@@ -36,8 +36,13 @@ class Config:
 
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", _default_uri)
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {
-        "pool_pre_ping": True,
-        "pool_recycle": 280,
-        "connect_args": {"connect_timeout": 1},
-    }
+    # connect_timeout is a MySQL driver option; SQLite rejects it.
+    SQLALCHEMY_ENGINE_OPTIONS = (
+        {
+            "pool_pre_ping": True,
+            "pool_recycle": 280,
+            "connect_args": {"connect_timeout": 1},
+        }
+        if SQLALCHEMY_DATABASE_URI.startswith("mysql")
+        else {}
+    )

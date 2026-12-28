@@ -22,3 +22,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.log
+# Local SQLite databases
+instance/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
