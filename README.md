@@ -13,9 +13,9 @@ Developed for the College Community Project at **Dr. Ambedkar Institute of Techn
 
 - **Phase 1 – Frontend & Database Design:** Responsive blue-and-white Bootstrap 5 website (`index`, `scholarships`, `scheme_details`, `register`, `login`, `dashboard`, `profile`, `eligibility`, `results`) + MySQL schema via SQLAlchemy.
 - **Phase 2 – Authentication & Profile Management:** Registration, Login, Logout using **Flask-Login** and **Werkzeug** password hashing, safe redirects, server-side validation, and MySQL-backed Student Profile editing with live completeness percentage.
-- **Phase 3 – Python Rule-Based Eligibility Engine:** Transparent matching engine (`eligibility_engine.py`) scoring income, domicile state, academic marks, education level, category, gender, rural residency, and first-graduate status. Displays **Eligible**, **Partially Eligible**, or **Not Eligible** with exact passed/failed/missing reasons and persists results in MySQL for logged-in students.
-- **Phase 4 – Dynamic Recommendations & Admin Management:** Student Dashboard dynamically computes top matched schemes from saved profiles. Protected **Admin Dashboard** (`/admin`) supports full CRUD: add, edit, toggle active/inactive, and delete schemes, plus view registered students and stats.
-- **Phase 5 – Testing & Integration:** Public JSON endpoint (`/api/schemes`), database health endpoint (`/db-status`), and automated `unittest` test suite (`tests/test_eligibility.py`).
+- **Phase 3 – Python Rule-Based Eligibility Engine:** Each scheme has its own rules (field, operator, value) stored in the database (`eligibility_engine.py`). A student is **Eligible** only when every rule is met; otherwise the result is **Not Eligible** and lists the conditions that passed and failed. Rules can check age, gender, category, state, area type, education level, course, marks, income, parent occupation and first-graduate status.
+- **Phase 4 – Recommendations & Admin Management:** The Student Dashboard lists the schemes the saved profile is eligible for. The **Admin Dashboard** (`/admin`) can add, edit, activate or delete schemes together with their rules and required documents, and view registered students.
+- **Phase 5 – Testing & Integration:** Public JSON endpoint (`/api/schemes`), database health endpoint (`/db-status`), engine unit tests, and the report's valid and invalid test cases (`tests/test_report_cases.py`).
 
 ---
 
@@ -26,7 +26,7 @@ Developed for the College Community Project at **Dr. Ambedkar Institute of Techn
 | Frontend | HTML5, CSS3, JavaScript (ES6), Bootstrap 5.3, Bootstrap Icons |
 | Backend | Python Flask, Flask-Login, Werkzeug Security |
 | Eligibility Engine | Rule-based Python module (`eligibility_engine.py`) |
-| Database | MySQL + SQLAlchemy (via PyMySQL) |
+| Database | MySQL (via PyMySQL) or SQLite, through SQLAlchemy |
 | Tools | Visual Studio Code, Git & GitHub |
 
 ---
@@ -37,7 +37,7 @@ Developed for the College Community Project at **Dr. Ambedkar Institute of Techn
 scholarship_checker/
 ├── app.py                     # Main Flask app (all student, auth, eligibility, admin & API routes)
 ├── config.py                  # MySQL + SQLAlchemy + session config (reads .env)
-├── models.py                  # SQLAlchemy models (users, student_profiles, schemes, eligibility_results)
+├── models.py                  # SQLAlchemy models (users, profiles, schemes, rules, documents)
 ├── eligibility_engine.py      # Python rule-based matching & recommendation engine
 ├── requirements.txt           # Python dependencies
 ├── .env.example               # Sample environment configuration
@@ -46,7 +46,8 @@ scholarship_checker/
 │   ├── schema.sql             # MySQL DDL schema
 │   └── seed_data.py           # Creates tables & inserts demo schemes, student & admin accounts
 ├── tests/
-│   └── test_eligibility.py    # Unit tests for eligibility engine rules & edge cases
+│   ├── test_eligibility.py    # Unit tests for eligibility engine rules & edge cases
+│   └── test_report_cases.py   # Report Tables 6.1 and 6.2, run against the app
 ├── templates/
 │   ├── base.html
 │   ├── index.html
@@ -107,7 +108,7 @@ scholarship_checker/
    ```
    Open `.env` and set your real `DB_PASSWORD` (and change `SECRET_KEY`).
 
-5. **Create all 4 tables & seed demo schemes, student, and admin accounts:**
+5. **Create all 5 tables & seed demo schemes, student, and admin accounts:**
    ```powershell
    python database/seed_data.py
    ```
@@ -117,6 +118,15 @@ scholarship_checker/
    python app.py
    ```
    Open **`http://127.0.0.1:5000`** in your browser.
+
+---
+
+**No MySQL?** Set `DATABASE_URL` to use a local SQLite file instead, then run steps 5 and 6:
+```powershell
+$env:DATABASE_URL = "sqlite:///scholarconnect.db"
+```
+
+**Upgrading from an earlier version:** the table layout changed, so use a new, empty database.
 
 ---
 
