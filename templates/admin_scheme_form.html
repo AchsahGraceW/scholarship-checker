@@ -65,36 +65,44 @@
 
         <div class="col-12">
           <div class="sc-card p-4">
-            <h5 class="fw-bold text-primary mb-3">2. Eligibility Rule Criteria (Used by Python Engine)</h5>
+            <h5 class="fw-bold text-primary mb-3">2. Eligibility Rules</h5>
+            <p class="small text-muted">A student is eligible only when every rule below is met. Use <code>in</code> with a comma-separated list to allow several values.</p>
+            <div id="ruleRows" class="d-grid gap-2 mb-2">
+              {% for field, op, value in rule_rows %}
+              <div class="row g-2 rule-row">
+                <div class="col-md-4">
+                  <select class="form-select" name="rule_field" aria-label="Profile field">
+                    <option value="">Select field</option>
+                    {% for key, label in field_labels.items() %}
+                      <option value="{{ key }}" {% if field == key %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-md-2">
+                  <select class="form-select" name="rule_operator" aria-label="Comparison">
+                    {% for o in ['=', '<=', '>=', 'in'] %}
+                      <option value="{{ o }}" {% if op == o %}selected{% endif %}>{{ o }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-10 col-md-5">
+                  <input type="text" class="form-control" name="rule_value" value="{{ value }}" aria-label="Value" placeholder="Value" />
+                </div>
+                <div class="col-2 col-md-1 d-grid">
+                  <button type="button" class="btn btn-outline-danger remove-rule" aria-label="Remove rule"><i class="bi bi-x-lg"></i></button>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            <button type="button" class="btn btn-sc-outline btn-sm mb-3" id="addRule"><i class="bi bi-plus-lg me-1"></i>Add rule</button>
+            <details class="small text-muted mb-3">
+              <summary>Allowed values</summary>
+              {% for key, values in choices.items() %}
+                <div><strong>{{ field_labels[key] }}:</strong> {{ values | join(', ') }}</div>
+              {% endfor %}
+              <div><strong>Age, income, marks:</strong> a number</div>
+            </details>
             <div class="row g-3">
-              <div class="col-md-4">
-                <label class="form-label">Max Annual Income (₹)</label>
-                <input type="number" min="0" step="1000" class="form-control" name="max_annual_income" value="{{ scheme.max_annual_income | int if scheme and scheme.max_annual_income else '' }}" placeholder="Blank = no limit" />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Minimum Marks (%)</label>
-                <input type="number" min="0" max="100" step="0.5" class="form-control" name="min_percentage" value="{{ scheme.min_percentage if scheme and scheme.min_percentage else '' }}" placeholder="Blank = no cutoff" />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Eligible Gender</label>
-                <select class="form-select" name="eligible_gender">
-                  {% for g in ['All', 'Female', 'Male'] %}
-                    <option value="{{ g }}" {% if scheme and scheme.eligible_gender == g %}selected{% endif %}>{{ g }}</option>
-                  {% endfor %}
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Eligible States (comma-separated)</label>
-                <input type="text" class="form-control" name="eligible_states" value="{{ scheme.eligible_states if scheme and scheme.eligible_states else 'All India' }}" placeholder="All India or Karnataka" />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Eligible Categories (comma-separated)</label>
-                <input type="text" class="form-control" name="eligible_categories" value="{{ scheme.eligible_categories if scheme and scheme.eligible_categories else 'General, OBC, SC, ST, EWS, Minority' }}" />
-              </div>
-              <div class="col-md-4">
-                <label class="form-label">Eligible Education Levels</label>
-                <input type="text" class="form-control" name="eligible_education_levels" value="{{ scheme.eligible_education_levels if scheme and scheme.eligible_education_levels else '' }}" placeholder="Undergraduate, Postgraduate" />
-              </div>
               <div class="col-12">
                 <label class="form-label">Eligibility Summary <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" name="eligibility_summary" value="{{ scheme.eligibility_summary if scheme else '' }}" placeholder="e.g., UG/PG • Income ≤ ₹4.5L • Min 80%" required />
@@ -102,18 +110,6 @@
               <div class="col-12">
                 <label class="form-label">Detailed Eligibility Criteria (one bullet per line)</label>
                 <textarea class="form-control" name="eligibility_criteria" rows="3">{{ scheme.eligibility_criteria if scheme and scheme.eligibility_criteria else '' }}</textarea>
-              </div>
-              <div class="col-md-4">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" name="requires_rural" id="requires_rural" {% if scheme and scheme.requires_rural %}checked{% endif %} />
-                  <label class="form-check-label small" for="requires_rural">Requires Rural residency</label>
-                </div>
-              </div>
-              <div class="col-md-4">
-                <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" name="requires_first_graduate" id="requires_first_graduate" {% if scheme and scheme.requires_first_graduate %}checked{% endif %} />
-                  <label class="form-check-label small" for="requires_first_graduate">Requires First-Graduate status</label>
-                </div>
               </div>
               <div class="col-md-4">
                 <div class="form-check form-switch">
@@ -134,8 +130,8 @@
                 <input type="text" class="form-control" name="benefits_summary" value="{{ scheme.benefits_summary if scheme else '' }}" required />
               </div>
               <div class="col-md-6">
-                <label class="form-label">Application Deadline <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" name="application_deadline" value="{{ scheme.application_deadline if scheme else '' }}" placeholder="e.g., 31 Oct 2026" required />
+                <label class="form-label">Last Date (leave blank if not announced)</label>
+                <input type="date" class="form-control" name="last_date" value="{{ scheme.last_date.isoformat() if scheme and scheme.last_date else '' }}" />
               </div>
               <div class="col-12">
                 <label class="form-label">Benefits Details</label>
@@ -143,7 +139,7 @@
               </div>
               <div class="col-md-6">
                 <label class="form-label">Required Documents (one per line) <span class="text-danger">*</span></label>
-                <textarea class="form-control" name="required_documents" rows="4" required>{{ scheme.required_documents if scheme else '' }}</textarea>
+                <textarea class="form-control" name="required_documents" rows="4" required>{{ documents_text }}</textarea>
               </div>
               <div class="col-md-6">
                 <label class="form-label">Application Process Steps (one per line) <span class="text-danger">*</span></label>

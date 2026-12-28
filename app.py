@@ -38,9 +38,20 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from config import Config
-from database.seed_data import DEMO_SCHEMES
-from eligibility_engine import evaluate_all_schemes, evaluate_scheme, summarize_results
-from models import db, EligibilityResult, Scheme, StudentProfile, User
+from database.seed_data import DEMO_SCHEMES, build_scheme
+from eligibility_engine import (
+    CHOICES,
+    FIELD_LABELS,
+    NUMERIC_FIELDS,
+    NUMERIC_OPERATORS,
+    CHOICE_OPERATORS,
+    evaluate_all_schemes,
+    evaluate_scheme,
+    split_values,
+    summarize_results,
+    to_number,
+)
+from models import db, Document, Rule, Scheme, StudentProfile, User
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -72,24 +83,6 @@ def load_user(user_id):
 # Helpers & Decorators
 # ---------------------------------------------------------------------------
 
-class DemoSchemePreview:
-    """Lightweight read-only scheme wrapper used ONLY when MySQL is unreachable."""
-
-    def __init__(self, idx, data):
-        self.id = idx
-        for key, value in data.items():
-            setattr(self, key, value)
-
-    def documents_list(self):
-        return [item.strip() for item in (self.required_documents or "").splitlines() if item.strip()]
-
-    def steps_list(self):
-        return [item.strip() for item in (self.application_process or "").splitlines() if item.strip()]
-
-    def criteria_list(self):
-        return [item.strip() for item in (self.eligibility_criteria or "").splitlines() if item.strip()]
-
-
 def is_safe_next_url(target):
     """Allow only relative internal redirect URLs (prevents open redirects)."""
     if not target:
@@ -110,6 +103,11 @@ def admin_required(view_func):
             return redirect(url_for("dashboard"))
         return view_func(*args, **kwargs)
     return wrapped
+
+
+def preview_schemes():
+    """Read-only schemes built from seed data, used when the database is unreachable."""
+    return [build_scheme(item, i) for i, item in enumerate(DEMO_SCHEMES, start=1)]
 
 
 def check_db_connection():
@@ -142,9 +140,9 @@ def load_schemes(active_only=True):
         except SQLAlchemyError as exc:
             db.session.rollback()
             message = f"MySQL tables unavailable ({exc.__class__.__name__}). Run 'python database/seed_data.py'."
-            return [DemoSchemePreview(i + 1, item) for i, item in enumerate(DEMO_SCHEMES)], False, message
+            return preview_schemes(), False, message
 
-    return [DemoSchemePreview(i + 1, item) for i, item in enumerate(DEMO_SCHEMES)], False, message
+    return preview_schemes(), False, message
 
 
 def parse_optional_float(value):
@@ -188,9 +186,10 @@ def _profile_to_dict(profile):
         "state": profile.state,
         "area_type": profile.area_type,
         "education_level": profile.education_level,
-        "course_stream": profile.course_stream,
-        "previous_percentage": float(profile.previous_percentage) if profile.previous_percentage is not None else None,
-        "annual_family_income": float(profile.annual_family_income) if profile.annual_family_income is not None else None,
+        "course": profile.course,
+        "marks": float(profile.marks) if profile.marks is not None else None,
+        "income": float(profile.income) if profile.income is not None else None,
+        "occupation": profile.occupation,
         "first_graduate": bool(profile.first_graduate),
     }
 
@@ -202,6 +201,7 @@ def inject_globals():
     return {
         "db_connected": db_connected,
         "db_status_message": db_message,
+        "choices": CHOICES,
     }
 
 
@@ -411,17 +411,11 @@ def dashboard():
     recommended = []
     if profile and completion >= 30:
         evaluated = evaluate_all_schemes(_profile_to_dict(profile), schemes)
-        recommended = [r for r in evaluated if r["status"] in ("Eligible", "Partially Eligible")][:4]
+        recommended = [r for r in evaluated if r["status"] == "Eligible"][:4]
 
-    saved_results_count = 0
-    try:
-        saved_results_count = EligibilityResult.query.filter_by(
-            user_id=current_user.id, is_sample_result=False
-        ).count()
-    except SQLAlchemyError:
-        db.session.rollback()
-
-    eligible_count = sum(1 for r in recommended if r["status"] == "Eligible")
+    eligible_count = 0
+    if profile and completion >= 30:
+        eligible_count = sum(1 for r in evaluated if r["status"] == "Eligible")
 
     return render_template(
         "dashboard.html",
@@ -432,7 +426,6 @@ def dashboard():
         recommended_results=recommended,
         total_schemes=len(schemes),
         eligible_count=eligible_count,
-        saved_results_count=saved_results_count,
     )
 
 
@@ -450,8 +443,8 @@ def profile():
         full_name = request.form.get("full_name", "").strip()
         mobile_number = request.form.get("mobile_number", "").strip()
         age = parse_optional_int(request.form.get("age"))
-        percentage = parse_optional_float(request.form.get("previous_percentage"))
-        income = parse_optional_float(request.form.get("annual_family_income"))
+        percentage = parse_optional_float(request.form.get("marks"))
+        income = parse_optional_float(request.form.get("income"))
 
         if len(full_name) < 3:
             flash("Full name must be at least 3 characters.", "danger")
@@ -484,18 +477,18 @@ def profile():
             student_profile.area_type = request.form.get("area_type", "").strip() or None
 
             student_profile.education_level = request.form.get("education_level", "").strip() or None
-            student_profile.course_stream = request.form.get("course_stream", "").strip() or None
+            student_profile.course = request.form.get("course", "").strip() or None
             student_profile.institution_name = request.form.get("institution_name", "").strip() or None
             student_profile.year_of_study = request.form.get("year_of_study", "").strip() or None
-            student_profile.previous_percentage = percentage
+            student_profile.marks = percentage
 
-            student_profile.annual_family_income = income
-            student_profile.parent_occupation = request.form.get("parent_occupation", "").strip() or None
+            student_profile.income = income
+            student_profile.occupation = request.form.get("occupation", "").strip() or None
             student_profile.first_graduate = bool(request.form.get("first_graduate"))
             student_profile.is_demo_data = False
 
             db.session.commit()
-            flash("Your student profile has been saved to MySQL successfully!", "success")
+            flash("Your student profile has been saved.", "success")
             return redirect(url_for("profile"))
         except SQLAlchemyError as exc:
             db.session.rollback()
@@ -523,9 +516,9 @@ def eligibility():
             "age": request.form.get("age", "").strip(),
             "gender": request.form.get("gender", "").strip(),
             "education_level": request.form.get("education_level", "").strip(),
-            "course_stream": request.form.get("course_stream", "").strip(),
-            "percentage": request.form.get("percentage", "").strip(),
-            "annual_income": request.form.get("annual_income", "").strip(),
+            "course": request.form.get("course", "").strip(),
+            "marks": request.form.get("marks", "").strip(),
+            "income": request.form.get("income", "").strip(),
             "occupation": request.form.get("occupation", "").strip(),
             "category": request.form.get("category", "").strip(),
             "state": request.form.get("state", "").strip(),
@@ -534,8 +527,8 @@ def eligibility():
         }
 
         # Basic server-side sanity checks
-        pct = parse_optional_float(student_data["percentage"])
-        inc = parse_optional_float(student_data["annual_income"])
+        pct = parse_optional_float(student_data["marks"])
+        inc = parse_optional_float(student_data["income"])
         if pct is None or not (0 <= pct <= 100):
             flash("Please enter a valid percentage between 0 and 100.", "danger")
             return render_template("eligibility.html", prefill=student_data), 400
@@ -543,100 +536,55 @@ def eligibility():
             flash("Please enter a valid non-negative annual family income.", "danger")
             return render_template("eligibility.html", prefill=student_data), 400
 
-        schemes, db_online, _ = load_schemes(active_only=True)
+        schemes, _, _ = load_schemes(active_only=True)
         evaluated = evaluate_all_schemes(student_data, schemes)
         summary_counts = summarize_results(evaluated)
 
         # Save inputs in session so /results can be refreshed safely
         session["last_eligibility_input"] = student_data
 
-        # Persist results to MySQL when user is logged in and DB is reachable
-        saved_to_db = False
-        if current_user.is_authenticated and db_online:
-            try:
-                EligibilityResult.query.filter_by(user_id=current_user.id).delete()
-                prof_id = current_user.profile.id if current_user.profile else None
-                for res in evaluated:
-                    db.session.add(
-                        EligibilityResult(
-                            user_id=current_user.id,
-                            student_profile_id=prof_id,
-                            scheme_id=res["scheme"].id,
-                            eligibility_status=res["status"],
-                            match_score=res["match_score"],
-                            remarks=res["remarks"],
-                            is_sample_result=False,
-                        )
-                    )
-                db.session.commit()
-                saved_to_db = True
-            except SQLAlchemyError:
-                db.session.rollback()
-
-        if saved_to_db:
-            flash(
-                f"Eligibility check complete! {summary_counts['eligible']} scheme(s) matched "
-                "and results were saved to your MySQL account.",
-                "success",
-            )
-        else:
-            flash(
-                f"Eligibility check complete! Found {summary_counts['eligible']} Eligible and "
-                f"{summary_counts['partial']} Partially Eligible scheme(s) using the Python rule engine.",
-                "info",
-            )
-
+        flash(
+            f"Eligibility check complete. You are eligible for {summary_counts['eligible']} "
+            f"of {summary_counts['total']} scheme(s).",
+            "info",
+        )
         return render_template(
             "results.html",
             results=evaluated,
             counts=summary_counts,
             summary=student_data,
-            saved_to_db=saved_to_db,
         )
 
     # GET: prefill from logged-in profile if available
     prefill = {}
     if current_user.is_authenticated:
         prof = current_user.profile
-        prefill = {
-            "name": current_user.full_name,
-            "age": prof.age if prof else "",
-            "gender": prof.gender if prof else "",
-            "education_level": prof.education_level if prof else "",
-            "course_stream": prof.course_stream if prof else "",
-            "percentage": prof.previous_percentage if prof and prof.previous_percentage is not None else "",
-            "annual_income": int(prof.annual_family_income) if prof and prof.annual_family_income is not None else "",
-            "occupation": prof.parent_occupation if prof else "",
-            "category": prof.category if prof else "",
-            "state": prof.state if prof else "",
-            "area_type": prof.area_type if prof else "",
-            "first_graduate": bool(prof.first_graduate) if prof else False,
-        }
+        prefill = _profile_to_dict(prof)
+        prefill["name"] = current_user.full_name
+        if prof:
+            prefill["marks"] = prof.marks if prof.marks is not None else ""
+            prefill["income"] = int(prof.income) if prof.income is not None else ""
 
     return render_template("eligibility.html", prefill=prefill)
 
 
 @app.route("/results")
 def results():
-    """Display the user's latest real eligibility results (from session, profile, or saved DB)."""
-    schemes, db_online, _ = load_schemes(active_only=True)
+    """Display the latest eligibility results (from the session or the saved profile)."""
+    schemes, _, _ = load_schemes(active_only=True)
     student_data = session.get("last_eligibility_input")
 
     if not student_data and current_user.is_authenticated and current_user.profile:
         student_data = _profile_to_dict(current_user.profile)
         student_data["name"] = current_user.full_name
-        student_data["annual_income"] = student_data.get("annual_family_income")
-        student_data["percentage"] = student_data.get("previous_percentage")
 
     if student_data:
         evaluated = evaluate_all_schemes(student_data, schemes)
-        summary_counts = summarize_results(evaluated)
         return render_template(
             "results.html",
             results=evaluated,
-            counts=summary_counts,
+            counts=summarize_results(evaluated),
             summary=student_data,
-            saved_to_db=bool(current_user.is_authenticated and db_online),
         )
 
     flash("Enter your details below to run a personalized eligibility check.", "info")
@@ -663,7 +611,6 @@ def admin_dashboard():
         "active_schemes": sum(1 for s in schemes if s.status == "active"),
         "demo_schemes": sum(1 for s in schemes if s.is_demo_data),
         "total_students": User.query.filter_by(role="student").count(),
-        "total_checks": EligibilityResult.query.count(),
     }
     return render_template(
         "admin_dashboard.html",
@@ -671,6 +618,53 @@ def admin_dashboard():
         students=students,
         stats=stats,
     )
+
+
+def _rules_from_form(form):
+    """Read the rule rows of the admin form. Returns (rows, errors)."""
+    rows, errors = [], []
+    submitted = zip(form.getlist("rule_field"), form.getlist("rule_operator"), form.getlist("rule_value"))
+    for number, (field, op, value) in enumerate(submitted, start=1):
+        field, op, value = field.strip(), op.strip(), value.strip()
+        if not field and not value:
+            continue
+        rows.append((field, op, value))
+        if field in NUMERIC_FIELDS:
+            amount = to_number(value)
+            if op not in NUMERIC_OPERATORS or amount is None or amount < 0:
+                errors.append(f"Rule {number}: {FIELD_LABELS[field]} needs <=, >= or = and a non-negative number.")
+        elif field in CHOICES:
+            options = {item.lower(): item for item in CHOICES[field]}
+            chosen = split_values(value) if op == "in" else [value]
+            if op not in CHOICE_OPERATORS or not chosen or any(c.lower() not in options for c in chosen):
+                errors.append(
+                    f"Rule {number}: {FIELD_LABELS[field]} needs = or in, with values from: "
+                    f"{', '.join(CHOICES[field])}."
+                )
+            else:
+                rows[-1] = (field, op, ", ".join(options[c.lower()] for c in chosen))
+        else:
+            errors.append(f"Rule {number}: choose a field.")
+    return rows, errors
+
+
+def _documents_from_form(form):
+    return [line.strip() for line in form.get("required_documents", "").splitlines() if line.strip()]
+
+
+def _scheme_form_errors(form):
+    rules, errors = _rules_from_form(form)
+    if not all(form.get(key, "").strip() for key in ("scheme_code", "scheme_name", "official_url")):
+        errors.append("Scheme code, name, and official URL are required.")
+    elif not form.get("official_url", "").strip().startswith(("https://", "http://")):
+        errors.append("Official URL must start with https:// or http://")
+    if not rules:
+        errors.append("Add at least one eligibility rule.")
+    if not _documents_from_form(form):
+        errors.append("List at least one required document.")
+    if form.get("last_date", "").strip() and parse_optional_date(form.get("last_date")) is None:
+        errors.append("Last date must be a valid date.")
+    return errors
 
 
 def _populate_scheme_from_form(scheme, form):
@@ -685,20 +679,33 @@ def _populate_scheme_from_form(scheme, form):
     scheme.benefits_details = form.get("benefits_details", "").strip() or None
     scheme.eligibility_summary = form.get("eligibility_summary", "").strip()
     scheme.eligibility_criteria = form.get("eligibility_criteria", "").strip() or None
-    scheme.max_annual_income = parse_optional_float(form.get("max_annual_income"))
-    scheme.min_percentage = parse_optional_float(form.get("min_percentage"))
-    scheme.eligible_categories = form.get("eligible_categories", "").strip() or None
-    scheme.eligible_states = form.get("eligible_states", "").strip() or "All India"
-    scheme.eligible_education_levels = form.get("eligible_education_levels", "").strip() or None
-    scheme.eligible_gender = form.get("eligible_gender", "All").strip() or "All"
-    scheme.requires_rural = bool(form.get("requires_rural"))
-    scheme.requires_first_graduate = bool(form.get("requires_first_graduate"))
-    scheme.required_documents = form.get("required_documents", "").strip()
     scheme.application_process = form.get("application_process", "").strip()
-    scheme.application_deadline = form.get("application_deadline", "").strip()
+    scheme.last_date = parse_optional_date(form.get("last_date"))
     scheme.official_url = form.get("official_url", "").strip()
     scheme.is_demo_data = bool(form.get("is_demo_data"))
     scheme.status = form.get("status", "active").strip() or "active"
+    scheme.rules = [Rule(field=f, operator=op, value=v) for f, op, v in _rules_from_form(form)[0]]
+    scheme.documents = [Document(name=name) for name in _documents_from_form(form)]
+
+
+def _render_scheme_form(scheme, mode, status=200):
+    """Show the add/edit form; after a failed submit, keep what the admin typed."""
+    if request.method == "POST":
+        scheme = SimpleNamespace(**request.form.to_dict())
+        scheme.last_date = parse_optional_date(request.form.get("last_date"))
+        rule_rows = _rules_from_form(request.form)[0]
+        documents_text = request.form.get("required_documents", "")
+    else:
+        rule_rows = [(r.field, r.operator, r.value) for r in scheme.rules] if scheme else []
+        documents_text = "\n".join(scheme.documents_list()) if scheme else ""
+    return render_template(
+        "admin_scheme_form.html",
+        scheme=scheme,
+        mode=mode,
+        rule_rows=rule_rows or [("", "", "")],
+        documents_text=documents_text,
+        field_labels=FIELD_LABELS,
+    ), status
 
 
 @app.route("/admin/schemes/new", methods=["GET", "POST"])
@@ -706,22 +713,17 @@ def _populate_scheme_from_form(scheme, form):
 def admin_add_scheme():
     """Add a new scholarship or government scheme."""
     if request.method == "POST":
+        errors = _scheme_form_errors(request.form)
+        if errors:
+            for error in errors:
+                flash(error, "danger")
+            return _render_scheme_form(None, "add", 400)
+
         code = request.form.get("scheme_code", "").strip().upper()
-        name = request.form.get("scheme_name", "").strip()
-        url = request.form.get("official_url", "").strip()
-
-        if not code or not name or not url:
-            flash("Scheme code, name, and official URL are required.", "danger")
-            return render_template("admin_scheme_form.html", scheme=SimpleNamespace(**request.form), mode="add"), 400
-
-        if not url.startswith(("https://", "http://")):
-            flash("Official URL must start with https:// or http://", "danger")
-            return render_template("admin_scheme_form.html", scheme=SimpleNamespace(**request.form), mode="add"), 400
-
         try:
             if Scheme.query.filter_by(scheme_code=code).first():
                 flash(f"Scheme code '{code}' already exists.", "warning")
-                return render_template("admin_scheme_form.html", scheme=SimpleNamespace(**request.form), mode="add"), 409
+                return _render_scheme_form(None, "add", 409)
 
             scheme = Scheme()
             _populate_scheme_from_form(scheme, request.form)
@@ -732,9 +734,9 @@ def admin_add_scheme():
         except SQLAlchemyError as exc:
             db.session.rollback()
             flash(f"Database error while adding scheme ({exc.__class__.__name__}).", "danger")
-            return render_template("admin_scheme_form.html", scheme=SimpleNamespace(**request.form), mode="add"), 500
+            return _render_scheme_form(None, "add", 500)
 
-    return render_template("admin_scheme_form.html", scheme=None, mode="add")
+    return _render_scheme_form(None, "add")
 
 
 @app.route("/admin/schemes/<int:scheme_id>/edit", methods=["GET", "POST"])
@@ -747,17 +749,17 @@ def admin_edit_scheme(scheme_id):
         return redirect(url_for("admin_dashboard"))
 
     if request.method == "POST":
+        errors = _scheme_form_errors(request.form)
+        if errors:
+            for error in errors:
+                flash(error, "danger")
+            return _render_scheme_form(scheme, "edit", 400)
+
         new_code = request.form.get("scheme_code", "").strip().upper()
-        url = request.form.get("official_url", "").strip()
-
-        if not url.startswith(("https://", "http://")):
-            flash("Official URL must start with https:// or http://", "danger")
-            return render_template("admin_scheme_form.html", scheme=scheme, mode="edit"), 400
-
         existing = Scheme.query.filter_by(scheme_code=new_code).first()
         if existing and existing.id != scheme.id:
             flash(f"Another scheme already uses code '{new_code}'.", "warning")
-            return render_template("admin_scheme_form.html", scheme=scheme, mode="edit"), 409
+            return _render_scheme_form(scheme, "edit", 409)
 
         try:
             _populate_scheme_from_form(scheme, request.form)
@@ -768,7 +770,7 @@ def admin_edit_scheme(scheme_id):
             db.session.rollback()
             flash(f"Database error while updating scheme ({exc.__class__.__name__}).", "danger")
 
-    return render_template("admin_scheme_form.html", scheme=scheme, mode="edit")
+    return _render_scheme_form(scheme, "edit")
 
 
 @app.route("/admin/schemes/<int:scheme_id>/toggle-status", methods=["POST"])
@@ -828,9 +830,9 @@ def api_schemes():
             "benefits_summary": s.benefits_summary,
             "eligibility_summary": s.eligibility_summary,
             "eligible_states": s.eligible_states,
-            "max_annual_income": float(s.max_annual_income) if s.max_annual_income is not None else None,
-            "min_percentage": float(s.min_percentage) if s.min_percentage is not None else None,
-            "application_deadline": s.application_deadline,
+            "max_annual_income": s.max_annual_income,
+            "min_percentage": s.min_percentage,
+            "last_date": s.last_date.isoformat() if s.last_date else None,
             "official_url": s.official_url,
             "is_demo_data": bool(s.is_demo_data),
         }
@@ -858,9 +860,10 @@ def db_status():
     try:
         counts = {
             "users": User.query.count(),
-            "student_profiles": StudentProfile.query.count(),
+            "profiles": StudentProfile.query.count(),
             "schemes": Scheme.query.count(),
-            "eligibility_results": EligibilityResult.query.count(),
+            "rules": Rule.query.count(),
+            "documents": Document.query.count(),
         }
         return jsonify({
             "connected": True,

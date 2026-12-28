@@ -13,6 +13,7 @@ document.addEventListener("DOMContentLoaded", function () {
   initScholarshipFilters();
   initResultStatusTabs();
   initDeleteConfirmations();
+  initRuleRows();
 });
 
 /**
@@ -46,7 +47,7 @@ function initFormValidation() {
       }
 
       // Custom rule: Non-negative annual income
-      const incomeInputs = form.querySelectorAll('input[name="annual_income"], input[name="annual_family_income"]');
+      const incomeInputs = form.querySelectorAll('input[name="income"]');
       incomeInputs.forEach(function (inc) {
         if (inc.value !== "" && Number(inc.value) < 0) {
           inc.setCustomValidity("Income cannot be negative.");
@@ -56,7 +57,7 @@ function initFormValidation() {
       });
 
       // Custom rule: Percentage between 0 and 100
-      const pctInputs = form.querySelectorAll('input[name="percentage"], input[name="previous_percentage"]');
+      const pctInputs = form.querySelectorAll('input[name="marks"]');
       pctInputs.forEach(function (pct) {
         if (pct.value !== "" && (Number(pct.value) < 0 || Number(pct.value) > 100)) {
           pct.setCustomValidity("Percentage must be between 0 and 100.");
@@ -241,5 +242,35 @@ function initDeleteConfirmations() {
         event.preventDefault();
       }
     });
+  });
+}
+
+/**
+ * 6. Add and remove eligibility rule rows on the Admin scheme form
+ */
+function initRuleRows() {
+  const container = document.getElementById("ruleRows");
+  const addButton = document.getElementById("addRule");
+  if (!container || !addButton) return;
+
+  addButton.addEventListener("click", function () {
+    const row = container.querySelector(".rule-row").cloneNode(true);
+    row.querySelector('[name="rule_field"]').value = "";
+    row.querySelector('[name="rule_operator"]').value = "=";
+    row.querySelector('[name="rule_value"]').value = "";
+    container.appendChild(row);
+  });
+
+  container.addEventListener("click", function (event) {
+    const button = event.target.closest(".remove-rule");
+    if (!button) return;
+    const rows = container.querySelectorAll(".rule-row");
+    const row = button.closest(".rule-row");
+    if (rows.length > 1) {
+      row.remove();
+    } else {
+      row.querySelector('[name="rule_field"]').value = "";
+      row.querySelector('[name="rule_value"]').value = "";
+    }
   });
 }

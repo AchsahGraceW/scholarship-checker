@@ -1,9 +1,5 @@
 """
-Automated Unit Tests for ScholarConnect (Phase 5 Testing).
-
-Tests the pure Python rule-based eligibility engine against all seeded
-demonstration schemes across diverse student profiles, boundary conditions,
-and missing-input scenarios.
+Unit tests for the rule-based eligibility engine (report sections 5.4 and 6.1).
 
 Run from project root:
     python -m unittest discover -s tests -v
@@ -18,161 +14,74 @@ if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 from database.seed_data import DEMO_SCHEMES
-from eligibility_engine import evaluate_all_schemes, evaluate_scheme, summarize_results
+from eligibility_engine import evaluate_all_schemes, evaluate_scheme, is_eligible, summarize_results
+
+SCHEMES = {scheme["scheme_code"]: scheme for scheme in DEMO_SCHEMES}
+
+STUDENT = {
+    "age": 21,
+    "gender": "Female",
+    "category": "OBC",
+    "state": "Karnataka",
+    "area_type": "Urban",
+    "education_level": "Undergraduate",
+    "course": "B.E. / B.Tech",
+    "marks": 84.5,
+    "income": 220000,
+    "occupation": "Salaried (Private)",
+    "first_graduate": True,
+}
 
 
-def get_scheme(code):
-    for s in DEMO_SCHEMES:
-        if s["scheme_code"] == code:
-            return s
-    raise KeyError(f"Scheme code not found: {code}")
+def status(code, **changes):
+    return evaluate_scheme({**STUDENT, **changes}, SCHEMES[code])["status"]
 
 
 class TestEligibilityEngine(unittest.TestCase):
-    """Test core rule-based eligibility matching logic."""
 
-    def test_karnataka_obc_female_ug_profile(self):
-        student = {
-            "age": 21,
-            "gender": "Female",
-            "category": "OBC",
-            "state": "Karnataka",
-            "area_type": "Urban",
-            "education_level": "Undergraduate",
-            "percentage": 84.5,
-            "annual_income": 220000,
-            "first_graduate": True,
-        }
-        # Should be Eligible for Central Sector Merit, KA SSP, AICTE Girls, Vidyasiri, Merit Grant, UMANG
-        self.assertEqual(evaluate_scheme(student, get_scheme("DEMO-NSP-CSSS"))["status"], "Eligible")
-        self.assertEqual(evaluate_scheme(student, get_scheme("DEMO-KA-SSP"))["status"], "Eligible")
-        self.assertEqual(evaluate_scheme(student, get_scheme("DEMO-AICTE-GIRLS"))["status"], "Eligible")
-        self.assertEqual(evaluate_scheme(student, get_scheme("DEMO-MERIT-NMMSS"))["status"], "Eligible")
-        # Urban student should not match Rural-only scheme
-        rural_result = evaluate_scheme(student, get_scheme("DEMO-KA-RURAL"))
-        self.assertIn(rural_result["status"], ("Partially Eligible", "Not Eligible"))
-        self.assertTrue(any("Rural" in f for f in rural_result["failed_criteria"]))
+    def test_scheme_matches_only_when_every_rule_passes(self):
+        rules = [("state", "=", "Karnataka"), ("income", "<=", "250000"), ("marks", ">=", "60")]
+        self.assertTrue(is_eligible(STUDENT, rules))
+        for change in ({"state": "Kerala"}, {"income": 250001}, {"marks": 59.9}):
+            self.assertFalse(is_eligible({**STUDENT, **change}, rules), change)
 
-    def test_income_boundary_condition(self):
-        scheme = get_scheme("DEMO-NSP-CSSS")  # max_annual_income = 450000
-        base = {
-            "gender": "Male",
-            "category": "General",
-            "state": "Karnataka",
-            "area_type": "Urban",
-            "education_level": "Undergraduate",
-            "percentage": 85,
-            "first_graduate": False,
-        }
-        exact = dict(base, annual_income=450000)
-        over = dict(base, annual_income=450001)
-        self.assertEqual(evaluate_scheme(exact, scheme)["status"], "Eligible")
-        self.assertNotEqual(evaluate_scheme(over, scheme)["status"], "Eligible")
+    def test_limits_are_inclusive(self):
+        rules = [("income", "<=", "250000"), ("marks", ">=", "60")]
+        self.assertTrue(is_eligible({"income": 250000, "marks": 60}, rules))
 
-    def test_marks_boundary_condition(self):
-        scheme = get_scheme("DEMO-MERIT-NMMSS")  # min_percentage = 75
-        base = {
-            "gender": "Male",
-            "category": "General",
-            "state": "Tamil Nadu",
-            "area_type": "Urban",
-            "education_level": "Undergraduate",
-            "annual_income": 200000,
-        }
-        self.assertEqual(evaluate_scheme(dict(base, percentage=75), scheme)["status"], "Eligible")
-        self.assertNotEqual(evaluate_scheme(dict(base, percentage=74.9), scheme)["status"], "Eligible")
+    def test_missing_or_invalid_field_is_not_satisfied(self):
+        for marks in (None, "", "abc", "nan"):
+            self.assertFalse(is_eligible({"marks": marks}, [("marks", ">=", "0")]), marks)
 
-    def test_gender_restriction_for_girls_scheme(self):
-        scheme = get_scheme("DEMO-AICTE-GIRLS")
-        male_student = {
-            "gender": "Male",
-            "category": "OBC",
-            "state": "Karnataka",
-            "education_level": "Undergraduate",
-            "percentage": 90,
-            "annual_income": 150000,
-        }
-        res = evaluate_scheme(male_student, scheme)
-        self.assertTrue(any("Female" in msg for msg in res["failed_criteria"]))
+    def test_in_operator_ignores_case(self):
+        rules = [("category", "in", "SC, ST, OBC")]
+        self.assertTrue(is_eligible({"category": "obc"}, rules))
+        self.assertFalse(is_eligible({"category": "General"}, rules))
 
-    def test_state_restriction_excludes_non_karnataka(self):
-        scheme = get_scheme("DEMO-KA-SSP")
-        mh_student = {
-            "gender": "Female",
-            "category": "SC",
-            "state": "Maharashtra",
-            "education_level": "Undergraduate",
-            "percentage": 80,
-            "annual_income": 100000,
-        }
-        res = evaluate_scheme(mh_student, scheme)
-        self.assertTrue(any("Karnataka" in msg for msg in res["failed_criteria"]))
+    def test_failing_one_mandatory_rule_is_not_eligible(self):
+        self.assertEqual(status("DEMO-AICTE-GIRLS"), "Eligible")
+        self.assertEqual(status("DEMO-AICTE-GIRLS", gender="Male"), "Not Eligible")
+        self.assertEqual(status("DEMO-NSP-CSSS", income=1000000), "Not Eligible")
+        self.assertEqual(status("DEMO-NSP-CSSS", marks=40), "Not Eligible")
+        self.assertEqual(status("DEMO-KA-SSP", state="Kerala"), "Not Eligible")
 
-    def test_rural_first_graduate_full_match(self):
-        scheme = get_scheme("DEMO-KA-RURAL")
-        student = {
-            "gender": "Male",
-            "category": "General",
-            "state": "Karnataka",
-            "area_type": "Rural",
-            "education_level": "Undergraduate",
-            "percentage": 68,
-            "annual_income": 180000,
-            "first_graduate": True,
-        }
-        res = evaluate_scheme(student, scheme)
-        self.assertEqual(res["status"], "Eligible")
-        self.assertEqual(res["match_score"], 100)
+    def test_rural_first_graduate_scheme(self):
+        self.assertEqual(status("DEMO-KA-RURAL", area_type="Rural"), "Eligible")
+        self.assertEqual(status("DEMO-KA-RURAL"), "Not Eligible")
+        self.assertEqual(status("DEMO-KA-RURAL", area_type="Rural", first_graduate=False), "Not Eligible")
 
-    def test_minority_scheme_requires_minority_category(self):
-        scheme = get_scheme("DEMO-NSP-MINORITY")
-        non_minority = {
-            "gender": "Female",
-            "category": "General",
-            "state": "Karnataka",
-            "education_level": "Undergraduate",
-            "percentage": 88,
-            "annual_income": 120000,
-        }
-        minority = dict(non_minority, category="Minority")
-        self.assertEqual(evaluate_scheme(minority, scheme)["status"], "Eligible")
-        self.assertNotEqual(evaluate_scheme(non_minority, scheme)["status"], "Eligible")
+    def test_results_explain_passed_and_failed_conditions(self):
+        result = evaluate_scheme({**STUDENT, "income": 300000}, SCHEMES["DEMO-KA-SSP"])
+        self.assertIn("at most ₹250,000", result["failed_criteria"][0])
+        self.assertEqual(len(result["passed_criteria"]) + 1, len(SCHEMES["DEMO-KA-SSP"]["rules"]))
 
-    def test_missing_fields_marked_partially_eligible(self):
-        scheme = get_scheme("DEMO-NSP-CSSS")
-        partial_student = {
-            "state": "Karnataka",
-            "education_level": "Undergraduate",
-            "category": "OBC",
-            "gender": "Female",
-            # annual_income and percentage intentionally missing
-        }
-        res = evaluate_scheme(partial_student, scheme)
-        self.assertEqual(res["status"], "Partially Eligible")
-        self.assertGreater(len(res["missing_info"]), 0)
-
-    def test_evaluate_all_and_summarize_sorting(self):
-        student = {
-            "gender": "Female",
-            "category": "OBC",
-            "state": "Karnataka",
-            "area_type": "Urban",
-            "education_level": "Undergraduate",
-            "percentage": 82,
-            "annual_income": 200000,
-            "first_graduate": False,
-        }
-        all_results = evaluate_all_schemes(student, DEMO_SCHEMES)
-        summary = summarize_results(all_results)
+    def test_eligible_schemes_are_listed_first(self):
+        results = evaluate_all_schemes(STUDENT, DEMO_SCHEMES)
+        summary = summarize_results(results)
         self.assertEqual(summary["total"], len(DEMO_SCHEMES))
-        self.assertEqual(
-            summary["eligible"] + summary["partial"] + summary["not_eligible"],
-            len(DEMO_SCHEMES),
-        )
-        # Ensure Eligible comes before Partially Eligible and Not Eligible
-        rank = {"Eligible": 0, "Partially Eligible": 1, "Not Eligible": 2}
-        ranks = [rank[r["status"]] for r in all_results]
-        self.assertEqual(ranks, sorted(ranks))
+        self.assertEqual(summary["eligible"] + summary["not_eligible"], len(DEMO_SCHEMES))
+        statuses = [r["status"] for r in results]
+        self.assertEqual(statuses, sorted(statuses, key=lambda s: s != "Eligible"))
 
 
 if __name__ == "__main__":

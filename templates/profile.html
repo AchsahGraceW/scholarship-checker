@@ -11,7 +11,7 @@
         </span>
         <h1 class="fw-bold h2 mb-1">Manage Your Student Profile</h1>
         <p class="mb-0">
-          Updates are saved directly to MySQL and power your personalized scholarship recommendations.
+          Your saved details power your personalized scholarship recommendations.
         </p>
       </div>
       <div class="col-lg-4 text-lg-end">
@@ -67,8 +67,8 @@
                 <label for="gender" class="form-label">Gender <span class="text-danger">*</span></label>
                 <select class="form-select" id="gender" name="gender" required>
                   <option value="">Select gender</option>
-                  {% for opt in ['Female', 'Male', 'Other', 'Prefer not to say'] %}
-                    <option value="{{ opt }}" {% if profile and profile.gender == opt %}selected{% endif %}>{{ opt }}</option>
+                  {% for opt in choices['gender'] %}
+                    <option value="{{ opt }}" {% if (profile.gender if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Please select gender.</div>
@@ -88,16 +88,21 @@
                 <label for="education_level" class="form-label">Current Education Level <span class="text-danger">*</span></label>
                 <select class="form-select" id="education_level" name="education_level" required>
                   <option value="">Select level</option>
-                  {% for level in ['Pre-Matric (Class 1–10)', 'Post-Matric / PUC', 'Diploma', 'Undergraduate', 'Postgraduate', 'PhD'] %}
-                    <option value="{{ level }}" {% if profile and profile.education_level == level %}selected{% endif %}>{{ level }}</option>
+                  {% for opt in choices['education_level'] %}
+                    <option value="{{ opt }}" {% if (profile.education_level if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Select your current education level.</div>
               </div>
               <div class="col-md-4">
-                <label for="course_stream" class="form-label">Course / Stream <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" id="course_stream" name="course_stream" value="{{ profile.course_stream if profile and profile.course_stream else '' }}" placeholder="e.g., B.E. Information Science" required />
-                <div class="invalid-feedback">Please enter your course or stream.</div>
+                <label for="course" class="form-label">Course <span class="text-danger">*</span></label>
+                <select class="form-select" id="course" name="course" required>
+                  <option value="">Select course</option>
+                  {% for opt in choices['course'] %}
+                    <option value="{{ opt }}" {% if (profile.course if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback">Please select your course.</div>
               </div>
               <div class="col-md-4">
                 <label for="year_of_study" class="form-label">Year of Study</label>
@@ -114,8 +119,8 @@
                 <div class="invalid-feedback">Institution name is required.</div>
               </div>
               <div class="col-md-4">
-                <label for="previous_percentage" class="form-label">Previous Exam Percentage (%) <span class="text-danger">*</span></label>
-                <input type="number" step="0.01" min="0" max="100" class="form-control" id="previous_percentage" name="previous_percentage" value="{{ profile.previous_percentage if profile and profile.previous_percentage is not none else '' }}" required />
+                <label for="marks" class="form-label">Previous Exam Percentage (%) <span class="text-danger">*</span></label>
+                <input type="number" step="0.01" min="0" max="100" class="form-control" id="marks" name="marks" value="{{ profile.marks if profile and profile.marks is not none else '' }}" required />
                 <div class="invalid-feedback">Enter a percentage between 0 and 100.</div>
               </div>
             </div>
@@ -130,13 +135,19 @@
             </h5>
             <div class="row g-3">
               <div class="col-12">
-                <label for="annual_family_income" class="form-label">Annual Family Income (₹) <span class="text-danger">*</span></label>
-                <input type="number" min="0" step="1000" class="form-control" id="annual_family_income" name="annual_family_income" value="{{ profile.annual_family_income | int if profile and profile.annual_family_income is not none else '' }}" placeholder="e.g., 220000" required />
+                <label for="income" class="form-label">Annual Family Income (₹) <span class="text-danger">*</span></label>
+                <input type="number" min="0" step="1000" class="form-control" id="income" name="income" value="{{ profile.income | int if profile and profile.income is not none else '' }}" placeholder="e.g., 220000" required />
                 <div class="invalid-feedback">Enter a valid annual family income.</div>
               </div>
               <div class="col-12">
-                <label for="parent_occupation" class="form-label">Parent / Guardian Occupation</label>
-                <input type="text" class="form-control" id="parent_occupation" name="parent_occupation" value="{{ profile.parent_occupation if profile and profile.parent_occupation else '' }}" placeholder="e.g., Farmer, Salaried, Self-Employed" />
+                <label for="occupation" class="form-label">Parent / Guardian Occupation <span class="text-danger">*</span></label>
+                <select class="form-select" id="occupation" name="occupation" required>
+                  <option value="">Select occupation</option>
+                  {% for opt in choices['occupation'] %}
+                    <option value="{{ opt }}" {% if (profile.occupation if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback">Please select an occupation.</div>
               </div>
               <div class="col-12">
                 <div class="form-check form-switch mt-1">
@@ -159,8 +170,8 @@
                 <label for="category" class="form-label">Social Category <span class="text-danger">*</span></label>
                 <select class="form-select" id="category" name="category" required>
                   <option value="">Select category</option>
-                  {% for cat in ['General', 'OBC', 'SC', 'ST', 'EWS', 'Minority'] %}
-                    <option value="{{ cat }}" {% if profile and profile.category == cat %}selected{% endif %}>{{ cat }}</option>
+                  {% for opt in choices['category'] %}
+                    <option value="{{ opt }}" {% if (profile.category if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Select your category.</div>
@@ -169,8 +180,8 @@
                 <label for="area_type" class="form-label">Area Type <span class="text-danger">*</span></label>
                 <select class="form-select" id="area_type" name="area_type" required>
                   <option value="">Select area</option>
-                  {% for area in ['Urban', 'Rural'] %}
-                    <option value="{{ area }}" {% if profile and profile.area_type == area %}selected{% endif %}>{{ area }}</option>
+                  {% for opt in choices['area_type'] %}
+                    <option value="{{ opt }}" {% if (profile.area_type if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Select Urban or Rural.</div>
@@ -179,8 +190,8 @@
                 <label for="state" class="form-label">Domicile State <span class="text-danger">*</span></label>
                 <select class="form-select" id="state" name="state" required>
                   <option value="">Select state</option>
-                  {% for st in ['Karnataka', 'Andhra Pradesh', 'Kerala', 'Maharashtra', 'Tamil Nadu', 'Telangana', 'Delhi', 'Gujarat', 'Rajasthan', 'Uttar Pradesh', 'West Bengal', 'Other'] %}
-                    <option value="{{ st }}" {% if profile and profile.state == st %}selected{% endif %}>{{ st }}</option>
+                  {% for opt in choices['state'] %}
+                    <option value="{{ opt }}" {% if (profile.state if profile else None) == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Please select your state.</div>
@@ -202,7 +213,7 @@
         <div class="col-12 d-flex flex-wrap justify-content-end gap-2">
           <a href="{{ url_for('dashboard') }}" class="btn btn-sc-outline">Back to Dashboard</a>
           <button type="submit" class="btn btn-sc-primary px-4">
-            <i class="bi bi-save me-2"></i>Save Profile to MySQL
+            <i class="bi bi-save me-2"></i>Save Profile
           </button>
         </div>
       </div>

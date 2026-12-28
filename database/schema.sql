@@ -1,6 +1,9 @@
 -- =====================================================================
 -- ScholarConnect – Scholarship and Government Scheme Eligibility Checker
--- Complete MySQL Database Schema (matches models.py)
+-- MySQL schema (matches models.py and report section 4.4)
+--
+-- A database created by an earlier version has different tables. Recreate it
+-- (or use a new database name) before running this file.
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS scholarconnect_db
@@ -9,9 +12,9 @@ CREATE DATABASE IF NOT EXISTS scholarconnect_db
 
 USE scholarconnect_db;
 
--- 1. Users Table (Students & Admin)
+-- 1. Users (students and administrators)
 CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(120) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     mobile_number VARCHAR(15) NOT NULL,
@@ -24,9 +27,9 @@ CREATE TABLE IF NOT EXISTS users (
     INDEX idx_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 2. Student Profiles Table (1-to-1 with Users)
-CREATE TABLE IF NOT EXISTS student_profiles (
-    id INT AUTO_INCREMENT PRIMARY KEY,
+-- 2. Student profiles (1:1 with users)
+CREATE TABLE IF NOT EXISTS profiles (
+    profile_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE,
     date_of_birth DATE NULL,
     age INT NULL,
@@ -37,26 +40,26 @@ CREATE TABLE IF NOT EXISTS student_profiles (
     district VARCHAR(80) NULL,
     area_type VARCHAR(20) NULL,
     education_level VARCHAR(60) NULL,
-    course_stream VARCHAR(100) NULL,
+    course VARCHAR(100) NULL,
     institution_name VARCHAR(180) NULL,
     year_of_study VARCHAR(30) NULL,
-    previous_percentage DECIMAL(5, 2) NULL,
-    annual_family_income DECIMAL(12, 2) NULL,
-    parent_occupation VARCHAR(80) NULL,
+    marks DECIMAL(5, 2) NULL,
+    income DECIMAL(12, 2) NULL,
+    occupation VARCHAR(80) NULL,
     first_graduate BOOLEAN NOT NULL DEFAULT FALSE,
     is_demo_data BOOLEAN NOT NULL DEFAULT FALSE,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_student_profiles_user
-        FOREIGN KEY (user_id) REFERENCES users (id)
+    CONSTRAINT fk_profiles_user
+        FOREIGN KEY (user_id) REFERENCES users (user_id)
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Schemes Table
+-- 3. Schemes
 CREATE TABLE IF NOT EXISTS schemes (
-    id INT AUTO_INCREMENT PRIMARY KEY,
+    scheme_id INT AUTO_INCREMENT PRIMARY KEY,
     scheme_code VARCHAR(40) NOT NULL UNIQUE,
-    scheme_name VARCHAR(200) NOT NULL,
+    name VARCHAR(200) NOT NULL,
     provider_name VARCHAR(150) NOT NULL,
     scheme_type VARCHAR(50) NOT NULL,
     short_description TEXT NOT NULL,
@@ -65,17 +68,8 @@ CREATE TABLE IF NOT EXISTS schemes (
     benefits_details TEXT NULL,
     eligibility_summary VARCHAR(255) NOT NULL,
     eligibility_criteria TEXT NULL,
-    max_annual_income DECIMAL(12, 2) NULL,
-    min_percentage DECIMAL(5, 2) NULL,
-    eligible_categories VARCHAR(150) NULL,
-    eligible_states VARCHAR(150) NULL,
-    eligible_education_levels VARCHAR(200) NULL,
-    eligible_gender VARCHAR(40) NOT NULL DEFAULT 'All',
-    requires_rural BOOLEAN NOT NULL DEFAULT FALSE,
-    requires_first_graduate BOOLEAN NOT NULL DEFAULT FALSE,
-    required_documents TEXT NOT NULL,
     application_process TEXT NOT NULL,
-    application_deadline VARCHAR(120) NOT NULL,
+    last_date DATE NULL,
     official_url VARCHAR(255) NOT NULL,
     is_demo_data BOOLEAN NOT NULL DEFAULT TRUE,
     status VARCHAR(20) NOT NULL DEFAULT 'active',
@@ -86,26 +80,26 @@ CREATE TABLE IF NOT EXISTS schemes (
     INDEX idx_schemes_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 4. Eligibility Results Table (links Users, StudentProfiles, and Schemes)
-CREATE TABLE IF NOT EXISTS eligibility_results (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NULL,
-    student_profile_id INT NULL,
+-- 4. Eligibility rules (1:N with schemes)
+CREATE TABLE IF NOT EXISTS rules (
+    rule_id INT AUTO_INCREMENT PRIMARY KEY,
     scheme_id INT NOT NULL,
-    eligibility_status VARCHAR(40) NOT NULL DEFAULT 'Eligible',
-    match_score INT NULL,
-    remarks TEXT NULL,
-    is_sample_result BOOLEAN NOT NULL DEFAULT FALSE,
-    checked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_eligibility_results_user
-        FOREIGN KEY (user_id) REFERENCES users (id)
+    field VARCHAR(40) NOT NULL,
+    operator VARCHAR(4) NOT NULL,
+    value TEXT NOT NULL,
+    CONSTRAINT fk_rules_scheme
+        FOREIGN KEY (scheme_id) REFERENCES schemes (scheme_id)
         ON DELETE CASCADE,
-    CONSTRAINT fk_eligibility_results_profile
-        FOREIGN KEY (student_profile_id) REFERENCES student_profiles (id)
-        ON DELETE SET NULL,
-    CONSTRAINT fk_eligibility_results_scheme
-        FOREIGN KEY (scheme_id) REFERENCES schemes (id)
+    INDEX idx_rules_scheme (scheme_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. Required documents (1:N with schemes)
+CREATE TABLE IF NOT EXISTS documents (
+    doc_id INT AUTO_INCREMENT PRIMARY KEY,
+    scheme_id INT NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    CONSTRAINT fk_documents_scheme
+        FOREIGN KEY (scheme_id) REFERENCES schemes (scheme_id)
         ON DELETE CASCADE,
-    INDEX idx_results_user (user_id),
-    INDEX idx_results_scheme (scheme_id)
+    INDEX idx_documents_scheme (scheme_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

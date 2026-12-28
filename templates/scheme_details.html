@@ -29,9 +29,9 @@
     <div class="row g-4">
       <div class="col-lg-8">
         {% if user_match %}
-        <div class="alert {% if user_match.status == 'Eligible' %}alert-success{% elif user_match.status == 'Partially Eligible' %}alert-info{% else %}alert-secondary{% endif %} border-0 rounded-3 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div class="alert {% if user_match.status == 'Eligible' %}alert-success{% else %}alert-secondary{% endif %} border-0 rounded-3 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
           <div class="small">
-            <strong><i class="bi bi-person-check-fill me-1"></i>Your Profile Match: {{ user_match.status }} ({{ user_match.match_score }}%)</strong><br />
+            <strong><i class="bi bi-person-check-fill me-1"></i>Your Profile Match: {{ user_match.status }}</strong><br />
             {{ user_match.remarks }}
           </div>
           <a href="{{ url_for('eligibility') }}" class="btn btn-sm btn-outline-dark">Update Check</a>
@@ -72,7 +72,7 @@
             </div>
             <div class="col-sm-4">
               <div class="text-muted">Minimum Marks</div>
-              <div class="fw-semibold">{% if scheme.min_percentage %}{{ scheme.min_percentage }}%{% else %}Refer portal{% endif %}</div>
+              <div class="fw-semibold">{% if scheme.min_percentage %}{{ '%g' | format(scheme.min_percentage) }}%{% else %}Refer portal{% endif %}</div>
             </div>
           </div>
         </div>
@@ -112,8 +112,8 @@
           <h6 class="fw-bold mb-3">Quick Summary</h6>
           <div class="small d-grid gap-3 mb-4">
             <div>
-              <div class="text-muted"><i class="bi bi-calendar-event text-primary me-1"></i>Deadline</div>
-              <div class="fw-semibold">{{ scheme.application_deadline }}</div>
+              <div class="text-muted"><i class="bi bi-calendar-event text-primary me-1"></i>Last date</div>
+              <div class="fw-semibold">{{ scheme.deadline_label }}</div>
             </div>
             <div>
               <div class="text-muted"><i class="bi bi-people text-primary me-1"></i>Categories</div>

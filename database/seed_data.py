@@ -5,7 +5,6 @@ Creates MySQL tables via SQLAlchemy and inserts:
   - 8 demonstration scholarship & government scheme records (is_demo_data=True)
   - 1 demo student account with a real hashed password
   - 1 demo admin account with a real hashed password
-  - Initial rule-engine eligibility results for the demo student
 
 DEMO ACCOUNTS (Change passwords before any public deployment):
   Student : student.demo@scholarconnect.edu.in  /  Student@123
@@ -53,22 +52,19 @@ DEMO_SCHEMES = [
             "Minimum 80% aggregate marks in Class 12 / qualifying examination (Demo).",
             "Applicable across all states and categories (Demo).",
         ]),
-        "max_annual_income": 450000,
-        "min_percentage": 80.00,
-        "eligible_categories": "General, OBC, SC, ST, EWS, Minority",
-        "eligible_states": "All India",
-        "eligible_education_levels": "Undergraduate, Postgraduate",
-        "eligible_gender": "All",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("education_level", "in", "Undergraduate, Postgraduate"),
+            ("income", "<=", "450000"),
+            ("marks", ">=", "80"),
+        ],
+        "documents": [
             "Aadhaar Card (for identity verification)",
             "Class 10 and Class 12 / previous semester marks cards",
             "Valid Family Income Certificate",
             "Bonafide / College Admission Certificate",
             "Bank Passbook copy (Aadhaar-seeded for DBT)",
             "Passport-size photograph",
-        ]),
+        ],
         "application_process": "\n".join([
             "Check the latest notification on the official National Scholarship Portal.",
             "Complete One-Time Registration (OTR) using Aadhaar / basic details.",
@@ -76,7 +72,7 @@ DEMO_SCHEMES = [
             "Upload clear scanned copies of all required documents.",
             "Submit the application and note the generated Application ID for institute verification.",
         ]),
-        "application_deadline": "Demo Date: 31 Oct 2026 (Verify on portal)",
+        "last_date": date(2026, 10, 31),
         "official_url": "https://scholarships.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -109,22 +105,21 @@ DEMO_SCHEMES = [
             "Annual family income limit of ₹2,50,000 for sample demonstration.",
             "Must have passed the previous qualifying examination with at least 50% (Demo).",
         ]),
-        "max_annual_income": 250000,
-        "min_percentage": 50.00,
-        "eligible_categories": "SC, ST, OBC, Minority",
-        "eligible_states": "Karnataka",
-        "eligible_education_levels": "Post-Matric / PUC, Diploma, Undergraduate, Postgraduate",
-        "eligible_gender": "All",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("state", "=", "Karnataka"),
+            ("category", "in", "SC, ST, OBC, Minority"),
+            ("education_level", "in", "Post-Matric / PUC, Diploma, Undergraduate, Postgraduate"),
+            ("income", "<=", "250000"),
+            ("marks", ">=", "50"),
+        ],
+        "documents": [
             "Student Aadhaar Card",
             "Caste & Income Certificate (with RD number)",
             "SSLC / PUC / Previous Year Marks Card",
             "College Admission Fee Receipt",
             "Aadhaar-linked Bank Account details",
             "Hostel Certificate (if applicable)",
-        ]),
+        ],
         "application_process": "\n".join([
             "Visit the official Karnataka State Scholarship Portal (SSP).",
             "Create a student account using Aadhaar authentication.",
@@ -132,7 +127,7 @@ DEMO_SCHEMES = [
             "Select the relevant department scheme and enter RD numbers for certificates.",
             "Review details, submit the form, and download the acknowledgement slip.",
         ]),
-        "application_deadline": "Demo Date: 30 Nov 2026 (Verify on portal)",
+        "last_date": date(2026, 11, 30),
         "official_url": "https://ssp.postmatric.karnataka.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -164,22 +159,20 @@ DEMO_SCHEMES = [
             "Minimum 60% marks in the qualifying examination (Demo).",
             "Applicable across all Indian states (Demo).",
         ]),
-        "max_annual_income": 800000,
-        "min_percentage": 60.00,
-        "eligible_categories": "General, OBC, SC, ST, EWS, Minority",
-        "eligible_states": "All India",
-        "eligible_education_levels": "Diploma, Undergraduate",
-        "eligible_gender": "Female",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("gender", "=", "Female"),
+            ("education_level", "in", "Diploma, Undergraduate"),
+            ("income", "<=", "800000"),
+            ("marks", ">=", "60"),
+        ],
+        "documents": [
             "Class 10 and Class 12 / ITI Marks Sheets",
             "Family Income Certificate issued by competent authority",
             "Admission Letter / Bonafide Certificate from college",
             "Tuition Fee Receipt for current academic year",
             "Bank Account Passbook (student name)",
             "Aadhaar Card and passport-size photo",
-        ]),
+        ],
         "application_process": "\n".join([
             "Register on the National Scholarship Portal (NSP).",
             "Select the technical education scheme for female students under Central Schemes.",
@@ -187,7 +180,7 @@ DEMO_SCHEMES = [
             "Upload all supporting PDF documents within the specified size limits.",
             "Submit and follow up with your college nodal officer for verification.",
         ]),
-        "application_deadline": "Demo Date: 15 Nov 2026 (Verify on portal)",
+        "last_date": date(2026, 11, 15),
         "official_url": "https://scholarships.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -218,28 +211,27 @@ DEMO_SCHEMES = [
             "Annual family income up to ₹2,50,000 (Demo).",
             "Applies to eligible reserved and EWS categories (Demo).",
         ]),
-        "max_annual_income": 250000,
-        "min_percentage": 50.00,
-        "eligible_categories": "OBC, SC, ST, EWS, Minority",
-        "eligible_states": "Karnataka",
-        "eligible_education_levels": "Post-Matric / PUC, Diploma, Undergraduate, Postgraduate",
-        "eligible_gender": "All",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("state", "=", "Karnataka"),
+            ("category", "in", "OBC, SC, ST, EWS, Minority"),
+            ("education_level", "in", "Post-Matric / PUC, Diploma, Undergraduate, Postgraduate"),
+            ("income", "<=", "250000"),
+            ("marks", ">=", "50"),
+        ],
+        "documents": [
             "Aadhaar Card and Residence Proof",
             "Income and Caste Certificate",
             "College Study Certificate & Previous Marks Card",
             "Self-declaration for non-government hostel stay",
             "Aadhaar-seeded Bank Passbook",
-        ]),
+        ],
         "application_process": "\n".join([
             "Log in to the official Karnataka SSP portal.",
             "Choose the Food and Accommodation Assistance option during submission.",
             "Provide college location and current residential address details.",
             "Attach supporting certificates and submit before the announced deadline.",
         ]),
-        "application_deadline": "Demo Date: 31 Dec 2026 (Verify on portal)",
+        "last_date": date(2026, 12, 31),
         "official_url": "https://ssp.postmatric.karnataka.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -269,29 +261,27 @@ DEMO_SCHEMES = [
             "Annual family income does not exceed ₹2,00,000 (Demo).",
             "Enrolled in Class 11 to PhD level in a recognized institution (Demo).",
         ]),
-        "max_annual_income": 200000,
-        "min_percentage": 50.00,
-        "eligible_categories": "Minority",
-        "eligible_states": "All India",
-        "eligible_education_levels": "Post-Matric / PUC, Diploma, Undergraduate, Postgraduate, PhD",
-        "eligible_gender": "All",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("category", "=", "Minority"),
+            ("education_level", "in", "Post-Matric / PUC, Diploma, Undergraduate, Postgraduate, PhD"),
+            ("income", "<=", "200000"),
+            ("marks", ">=", "50"),
+        ],
+        "documents": [
             "Student Aadhaar Card",
             "Self-declared Community Certificate",
             "Family Income Certificate",
             "Previous Academic Marks Sheet",
             "Institution Verification Form",
             "Bank Passbook Copy",
-        ]),
+        ],
         "application_process": "\n".join([
             "Open the National Scholarship Portal (NSP) or UMANG app.",
             "Complete registration and select the Post-Matric Minority scheme.",
             "Enter academic marks, income, and bank details.",
             "Upload required certificates and complete final submission.",
         ]),
-        "application_deadline": "Demo Date: 31 Oct 2026 (Verify on portal)",
+        "last_date": date(2026, 10, 31),
         "official_url": "https://scholarships.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -321,28 +311,25 @@ DEMO_SCHEMES = [
             "Open to students enrolled in professional, science, or engineering courses (Demo).",
             "Available to students across India (Demo).",
         ]),
-        "max_annual_income": 350000,
-        "min_percentage": 75.00,
-        "eligible_categories": "General, OBC, SC, ST, EWS, Minority",
-        "eligible_states": "All India",
-        "eligible_education_levels": "Undergraduate, Postgraduate",
-        "eligible_gender": "All",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("education_level", "in", "Undergraduate, Postgraduate"),
+            ("income", "<=", "350000"),
+            ("marks", ">=", "75"),
+        ],
+        "documents": [
             "Academic Marks Cards (SSLC, PUC / Degree)",
             "Valid Family Income Certificate",
             "Institution Bonafide Certificate",
             "Fee Structure / Receipt",
             "Bank Passbook Copy",
-        ]),
+        ],
         "application_process": "\n".join([
             "Verify scheme eligibility on the official NSP portal.",
             "Register and authenticate with your Aadhaar-linked mobile number.",
             "Provide course details, scores, and income certificate number.",
             "Upload supporting documents and track institute approval online.",
         ]),
-        "application_deadline": "Demo Date: 20 Nov 2026 (Verify on portal)",
+        "last_date": date(2026, 11, 20),
         "official_url": "https://scholarships.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -371,27 +358,24 @@ DEMO_SCHEMES = [
             "Annual family income up to ₹6,00,000 (Demo).",
             "Open to students from both rural and urban areas across India (Demo).",
         ]),
-        "max_annual_income": 600000,
-        "min_percentage": 45.00,
-        "eligible_categories": "General, OBC, SC, ST, EWS, Minority",
-        "eligible_states": "All India",
-        "eligible_education_levels": "Diploma, Undergraduate, Postgraduate",
-        "eligible_gender": "All",
-        "requires_rural": False,
-        "requires_first_graduate": False,
-        "required_documents": "\n".join([
+        "rules": [
+            ("education_level", "in", "Diploma, Undergraduate, Postgraduate"),
+            ("income", "<=", "600000"),
+            ("marks", ">=", "45"),
+        ],
+        "documents": [
             "Aadhaar Card / Government ID",
             "Student College ID Card",
             "Income Self-declaration or Certificate",
             "Bank Details for DBT (if stipend applies)",
-        ]),
+        ],
         "application_process": "\n".join([
             "Access the UMANG web portal or Digital India services directory.",
             "Search for Education & Skill Development schemes.",
             "Complete the online enrolment form with student verification details.",
             "Track application status inside the portal dashboard.",
         ]),
-        "application_deadline": "Demo Date: Rolling / Open (Verify on portal)",
+        "last_date": None,
         "official_url": "https://web.umang.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -422,28 +406,28 @@ DEMO_SCHEMES = [
             "Annual family income does not exceed ₹3,00,000 (Demo).",
             "Minimum 55% in the previous qualifying exam (Demo).",
         ]),
-        "max_annual_income": 300000,
-        "min_percentage": 55.00,
-        "eligible_categories": "General, OBC, SC, ST, EWS, Minority",
-        "eligible_states": "Karnataka",
-        "eligible_education_levels": "Diploma, Undergraduate",
-        "eligible_gender": "All",
-        "requires_rural": True,
-        "requires_first_graduate": True,
-        "required_documents": "\n".join([
+        "rules": [
+            ("state", "=", "Karnataka"),
+            ("education_level", "in", "Diploma, Undergraduate"),
+            ("income", "<=", "300000"),
+            ("marks", ">=", "55"),
+            ("area_type", "=", "Rural"),
+            ("first_graduate", "=", "yes"),
+        ],
+        "documents": [
             "Rural Study Certificate (10 years / applicable period)",
             "Family Income Certificate",
             "First-Graduate Declaration Affidavit",
             "College Admission Confirmation & Fee Receipt",
             "Aadhaar Card and Bank Passbook",
-        ]),
+        ],
         "application_process": "\n".join([
             "Visit the official Digital India / State Scholarship portal.",
             "Upload rural study proof and first-graduate declaration.",
             "Enter current institution and course information.",
             "Submit application and retain the reference slip.",
         ]),
-        "application_deadline": "Demo Date: 15 Dec 2026 (Verify on portal)",
+        "last_date": date(2026, 12, 15),
         "official_url": "https://www.digitalindia.gov.in",
         "is_demo_data": True,
         "status": "active",
@@ -467,12 +451,12 @@ DEMO_STUDENT = {
         "district": "Bengaluru Urban",
         "area_type": "Urban",
         "education_level": "Undergraduate",
-        "course_stream": "B.E. – Information Science & Engineering",
+        "course": "B.E. / B.Tech",
         "institution_name": "Dr. Ambedkar Institute of Technology, Bengaluru",
         "year_of_study": "2nd Year",
-        "previous_percentage": 84.50,
-        "annual_family_income": 220000,
-        "parent_occupation": "Private Sector / Self-Employed",
+        "marks": 84.50,
+        "income": 220000,
+        "occupation": "Salaried (Private)",
         "first_graduate": True,
         "is_demo_data": True,
     },
@@ -488,97 +472,57 @@ DEMO_ADMIN = {
 }
 
 
+def build_scheme(data, scheme_id=None):
+    """Create a Scheme with its rules and documents from one seed-data entry."""
+    from models import Document, Rule, Scheme
+
+    fields = {k: v for k, v in data.items() if k not in ("rules", "documents")}
+    scheme = Scheme(id=scheme_id, **fields)
+    scheme.rules = [Rule(field=f, operator=op, value=v) for f, op, v in data["rules"]]
+    scheme.documents = [Document(name=name) for name in data["documents"]]
+    return scheme
+
+
 def seed_database():
-    """Create tables (if missing) and seed demo schemes, student, admin, and initial evaluations."""
+    """Create tables (if missing) and seed demo schemes, student and admin."""
     from app import app
-    from eligibility_engine import evaluate_all_schemes
-    from models import db, EligibilityResult, Scheme, StudentProfile, User
+    from models import db, Scheme, StudentProfile, User
 
     with app.app_context():
-        print("Creating MySQL tables via SQLAlchemy (if they do not exist)...")
+        print("Creating tables (if they do not exist)...")
         db.create_all()
 
-        # 1. Seed demonstration schemes
+        # 1. Seed demonstration schemes with their rules and documents
         inserted_schemes = 0
-        all_schemes = []
         for item in DEMO_SCHEMES:
-            existing = Scheme.query.filter_by(scheme_code=item["scheme_code"]).first()
-            if existing:
-                all_schemes.append(existing)
+            if Scheme.query.filter_by(scheme_code=item["scheme_code"]).first():
                 continue
-            scheme = Scheme(**item)
-            db.session.add(scheme)
-            db.session.flush()
-            all_schemes.append(scheme)
+            db.session.add(build_scheme(item))
             inserted_schemes += 1
 
-        # 2. Seed demo student account (with hashed password)
-        demo_user = User.query.filter_by(email=DEMO_STUDENT["email"]).first()
-        if not demo_user:
-            demo_user = User(
-                full_name=DEMO_STUDENT["full_name"],
-                email=DEMO_STUDENT["email"],
-                mobile_number=DEMO_STUDENT["mobile_number"],
-                role=DEMO_STUDENT["role"],
+        # 2. Seed demo accounts (with hashed passwords)
+        for account in (DEMO_STUDENT, DEMO_ADMIN):
+            if User.query.filter_by(email=account["email"]).first():
+                print(f"Account already exists -> {account['email']}")
+                continue
+            user = User(
+                full_name=account["full_name"],
+                email=account["email"],
+                mobile_number=account["mobile_number"],
+                role=account["role"],
                 is_demo_data=True,
             )
-            demo_user.set_password(DEMO_STUDENT["password_plain"])
-            db.session.add(demo_user)
-            db.session.flush()
-
-            profile = StudentProfile(user_id=demo_user.id, **DEMO_STUDENT["profile"])
-            db.session.add(profile)
-            db.session.flush()
-            print(f"Created demo student -> {demo_user.email} / {DEMO_STUDENT['password_plain']}")
-        else:
-            profile = demo_user.profile
-            # Upgrade placeholder hash from Phase 1 if still present
-            if demo_user.password_hash.startswith("PHASE1_"):
-                demo_user.set_password(DEMO_STUDENT["password_plain"])
-            print(f"Demo student already exists -> {demo_user.email}")
-
-        # 3. Seed demo admin account (with hashed password)
-        demo_admin = User.query.filter_by(email=DEMO_ADMIN["email"]).first()
-        if not demo_admin:
-            demo_admin = User(
-                full_name=DEMO_ADMIN["full_name"],
-                email=DEMO_ADMIN["email"],
-                mobile_number=DEMO_ADMIN["mobile_number"],
-                role=DEMO_ADMIN["role"],
-                is_demo_data=True,
-            )
-            demo_admin.set_password(DEMO_ADMIN["password_plain"])
-            db.session.add(demo_admin)
-            db.session.flush()
-            print(f"Created demo admin   -> {demo_admin.email} / {DEMO_ADMIN['password_plain']}")
-        else:
-            print(f"Demo admin already exists -> {demo_admin.email}")
-
-        # 4. Run real eligibility engine once for demo student if no real results saved yet
-        existing_real = EligibilityResult.query.filter_by(
-            user_id=demo_user.id, is_sample_result=False
-        ).count()
-        if existing_real == 0 and profile:
-            active_schemes = [s for s in all_schemes if s.status == "active"]
-            evaluated = evaluate_all_schemes(profile, active_schemes)
-            for res in evaluated:
-                db.session.add(
-                    EligibilityResult(
-                        user_id=demo_user.id,
-                        student_profile_id=profile.id,
-                        scheme_id=res["scheme"].id,
-                        eligibility_status=res["status"],
-                        match_score=res["match_score"],
-                        remarks=res["remarks"],
-                        is_sample_result=False,
-                    )
-                )
+            user.set_password(account["password_plain"])
+            if "profile" in account:
+                user.profile = StudentProfile(**account["profile"])
+            db.session.add(user)
+            print(f"Created {account['role']} -> {account['email']} / {account['password_plain']}")
 
         db.session.commit()
         print(
             f"Done! Inserted {inserted_schemes} new demo scheme(s). "
             f"Totals -> Users: {User.query.count()}, Profiles: {StudentProfile.query.count()}, "
-            f"Schemes: {Scheme.query.count()}, EligibilityResults: {EligibilityResult.query.count()}"
+            f"Schemes: {Scheme.query.count()}"
         )
 
 

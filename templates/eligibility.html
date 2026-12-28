@@ -25,8 +25,7 @@
             <div class="alert alert-success border-0 rounded-3 d-flex align-items-start gap-2 mb-4 small">
               <i class="bi bi-check-circle-fill mt-1"></i>
               <div>
-                Form pre-filled from your saved profile. Results will be saved to your MySQL
-                account when connected.
+                Form pre-filled from your saved profile. Update any value before running the check.
               </div>
             </div>
           {% else %}
@@ -34,7 +33,7 @@
               <i class="bi bi-info-circle-fill mt-1"></i>
               <div>
                 You can run an instant check as a guest, or <a href="{{ url_for('login') }}" class="fw-semibold">log in</a>
-                to auto-fill your profile and save your results.
+                to auto-fill your profile.
               </div>
             </div>
           {% endif %}
@@ -59,8 +58,8 @@
                 <label for="gender" class="form-label">Gender <span class="text-danger">*</span></label>
                 <select class="form-select" id="gender" name="gender" required>
                   <option value="">Select</option>
-                  {% for g in ['Female', 'Male', 'Other'] %}
-                    <option value="{{ g }}" {% if prefill and prefill.get('gender') == g %}selected{% endif %}>{{ g }}</option>
+                  {% for opt in choices['gender'] %}
+                    <option value="{{ opt }}" {% if prefill.get('gender') == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Required.</div>
@@ -78,28 +77,33 @@
                 <label for="education_level" class="form-label">Education Level <span class="text-danger">*</span></label>
                 <select class="form-select" id="education_level" name="education_level" required>
                   <option value="">Select education level</option>
-                  {% for lvl in ['Pre-Matric (Class 1–10)', 'Post-Matric / PUC', 'Diploma', 'Undergraduate', 'Postgraduate', 'PhD'] %}
-                    <option value="{{ lvl }}" {% if prefill and prefill.get('education_level') == lvl %}selected{% endif %}>{{ lvl }}</option>
+                  {% for opt in choices['education_level'] %}
+                    <option value="{{ opt }}" {% if prefill.get('education_level') == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Please select your education level.</div>
               </div>
               <div class="col-md-6">
-                <label for="course_stream" class="form-label">Course / Stream <span class="text-danger">*</span></label>
-                <input type="text" class="form-control" id="course_stream" name="course_stream" value="{{ prefill.get('course_stream', '') if prefill else '' }}" placeholder="e.g., B.E. ISE, B.Sc, Commerce" required />
-                <div class="invalid-feedback">Please enter your course or stream.</div>
+                <label for="course" class="form-label">Course <span class="text-danger">*</span></label>
+                <select class="form-select" id="course" name="course" required>
+                  <option value="">Select course</option>
+                  {% for opt in choices['course'] %}
+                    <option value="{{ opt }}" {% if prefill.get('course') == opt %}selected{% endif %}>{{ opt }}</option>
+                  {% endfor %}
+                </select>
+                <div class="invalid-feedback">Please select your course.</div>
               </div>
               <div class="col-md-6">
-                <label for="percentage" class="form-label">Previous Exam Percentage (%) <span class="text-danger">*</span></label>
-                <input type="number" step="0.01" min="0" max="100" class="form-control" id="percentage" name="percentage" value="{{ prefill.get('percentage', '') if prefill else '' }}" placeholder="e.g., 82.5" required />
+                <label for="marks" class="form-label">Previous Exam Percentage (%) <span class="text-danger">*</span></label>
+                <input type="number" step="0.01" min="0" max="100" class="form-control" id="marks" name="marks" value="{{ prefill.get('marks', '') if prefill else '' }}" placeholder="e.g., 82.5" required />
                 <div class="invalid-feedback">Enter marks between 0 and 100.</div>
               </div>
               <div class="col-md-6">
                 <label for="occupation" class="form-label">Parent / Guardian Occupation</label>
                 <select class="form-select" id="occupation" name="occupation">
                   <option value="">Select occupation</option>
-                  {% for occ in ['Agriculture / Farmer', 'Salaried (Private)', 'Salaried (Government)', 'Self-Employed / Business', 'Daily Wage / Labour', 'Other'] %}
-                    <option value="{{ occ }}" {% if prefill and prefill.get('occupation') == occ %}selected{% endif %}>{{ occ }}</option>
+                  {% for opt in choices['occupation'] %}
+                    <option value="{{ opt }}" {% if prefill.get('occupation') == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
               </div>
@@ -113,16 +117,16 @@
             </h5>
             <div class="row g-3 mb-4">
               <div class="col-md-6">
-                <label for="annual_income" class="form-label">Annual Family Income (₹) <span class="text-danger">*</span></label>
-                <input type="number" min="0" step="1000" class="form-control" id="annual_income" name="annual_income" value="{{ prefill.get('annual_income', '') if prefill else '' }}" placeholder="e.g., 250000" required />
+                <label for="income" class="form-label">Annual Family Income (₹) <span class="text-danger">*</span></label>
+                <input type="number" min="0" step="1000" class="form-control" id="income" name="income" value="{{ prefill.get('income', '') if prefill else '' }}" placeholder="e.g., 250000" required />
                 <div class="invalid-feedback">Please enter a valid non-negative income.</div>
               </div>
               <div class="col-md-6">
                 <label for="category" class="form-label">Social Category <span class="text-danger">*</span></label>
                 <select class="form-select" id="category" name="category" required>
                   <option value="">Select category</option>
-                  {% for cat in ['General', 'OBC', 'SC', 'ST', 'EWS', 'Minority'] %}
-                    <option value="{{ cat }}" {% if prefill and prefill.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+                  {% for opt in choices['category'] %}
+                    <option value="{{ opt }}" {% if prefill.get('category') == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Select category.</div>
@@ -131,8 +135,8 @@
                 <label for="state" class="form-label">Domicile State <span class="text-danger">*</span></label>
                 <select class="form-select" id="state" name="state" required>
                   <option value="">Select state</option>
-                  {% for st in ['Karnataka', 'Andhra Pradesh', 'Kerala', 'Maharashtra', 'Tamil Nadu', 'Telangana', 'Delhi', 'Gujarat', 'Rajasthan', 'Uttar Pradesh', 'West Bengal', 'Other'] %}
-                    <option value="{{ st }}" {% if prefill and prefill.get('state') == st %}selected{% endif %}>{{ st }}</option>
+                  {% for opt in choices['state'] %}
+                    <option value="{{ opt }}" {% if prefill.get('state') == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Select state.</div>
@@ -141,8 +145,8 @@
                 <label for="area_type" class="form-label">Area Type <span class="text-danger">*</span></label>
                 <select class="form-select" id="area_type" name="area_type" required>
                   <option value="">Select</option>
-                  {% for area in ['Urban', 'Rural'] %}
-                    <option value="{{ area }}" {% if prefill and prefill.get('area_type') == area %}selected{% endif %}>{{ area }}</option>
+                  {% for opt in choices['area_type'] %}
+                    <option value="{{ opt }}" {% if prefill.get('area_type') == opt %}selected{% endif %}>{{ opt }}</option>
                   {% endfor %}
                 </select>
                 <div class="invalid-feedback">Required.</div>
@@ -169,13 +173,10 @@
       <div class="col-lg-4">
         <div class="sc-card p-4 mb-4">
           <h6 class="fw-bold mb-3"><i class="bi bi-sliders text-primary me-2"></i>How Matching Works</h6>
-          <ul class="sc-check-list small text-muted">
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Income (25%)</strong> — compared to scheme maximum income limit.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>State (20%)</strong> — checks All India vs domicile state rules.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Marks (20%)</strong> — checked against minimum percentage cutoff.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Education Level (15%)</strong> — Pre-Matric, PUC, Diploma, UG, PG, PhD.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Category &amp; Gender (20%)</strong> — plus optional rural / first-graduate rules.</span></li>
-          </ul>
+          <p class="small text-muted mb-0">
+            Each scheme has its own list of conditions. You are <strong>Eligible</strong> only when
+            every condition is met. Otherwise the result shows which conditions were not met.
+          </p>
         </div>
 
         <div class="sc-card p-4 bg-light">

@@ -1,17 +1,20 @@
 """
-SQLAlchemy Database Models for ScholarConnect (Complete Project).
+SQLAlchemy models for ScholarConnect (report section 4.4).
 
 Tables:
-  1. users               -> Student / Admin accounts with Werkzeug password hashes
-  2. student_profiles    -> Personal, educational, family income, category & state
-  3. schemes             -> Scholarship & government scheme records + rule criteria
-  4. eligibility_results -> Stored rule-engine eligibility results & match scores
+  users      -> student and administrator accounts
+  profiles   -> one student profile per user (1:1)
+  schemes    -> scholarship and government scheme records
+  rules      -> eligibility rules of a scheme (1:N)
+  documents  -> required documents of a scheme (1:N)
 """
 
 from datetime import datetime, timezone
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import check_password_hash, generate_password_hash
+
+from eligibility_engine import split_values, to_number
 
 db = SQLAlchemy()
 
@@ -26,7 +29,7 @@ class User(UserMixin, db.Model):
 
     __tablename__ = "users"
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id = db.Column("user_id", db.Integer, primary_key=True, autoincrement=True)
     full_name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(150), unique=True, nullable=False, index=True)
     mobile_number = db.Column(db.String(15), nullable=False)
@@ -39,16 +42,10 @@ class User(UserMixin, db.Model):
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
 
-    # Relationships
     profile = db.relationship(
         "StudentProfile",
         back_populates="user",
         uselist=False,
-        cascade="all, delete-orphan",
-    )
-    eligibility_results = db.relationship(
-        "EligibilityResult",
-        back_populates="user",
         cascade="all, delete-orphan",
     )
 
@@ -79,12 +76,12 @@ class User(UserMixin, db.Model):
 class StudentProfile(db.Model):
     """Stores personal, educational, financial, category, and state details."""
 
-    __tablename__ = "student_profiles"
+    __tablename__ = "profiles"
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id = db.Column("profile_id", db.Integer, primary_key=True, autoincrement=True)
     user_id = db.Column(
         db.Integer,
-        db.ForeignKey("users.id", ondelete="CASCADE"),
+        db.ForeignKey("users.user_id", ondelete="CASCADE"),
         unique=True,
         nullable=False,
     )
@@ -101,14 +98,14 @@ class StudentProfile(db.Model):
 
     # Educational details
     education_level = db.Column(db.String(60), nullable=True)
-    course_stream = db.Column(db.String(100), nullable=True)
+    course = db.Column(db.String(100), nullable=True)
     institution_name = db.Column(db.String(180), nullable=True)
     year_of_study = db.Column(db.String(30), nullable=True)
-    previous_percentage = db.Column(db.Numeric(5, 2), nullable=True)
+    marks = db.Column(db.Numeric(5, 2), nullable=True)
 
     # Financial / family details
-    annual_family_income = db.Column(db.Numeric(12, 2), nullable=True)
-    parent_occupation = db.Column(db.String(80), nullable=True)
+    income = db.Column(db.Numeric(12, 2), nullable=True)
+    occupation = db.Column(db.String(80), nullable=True)
     first_graduate = db.Column(db.Boolean, nullable=False, default=False)
 
     is_demo_data = db.Column(db.Boolean, nullable=False, default=False)
@@ -117,12 +114,7 @@ class StudentProfile(db.Model):
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
 
-    # Relationships
     user = db.relationship("User", back_populates="profile")
-    eligibility_results = db.relationship(
-        "EligibilityResult",
-        back_populates="student_profile",
-    )
 
     def completion_percentage(self):
         """Calculate completion percentage across key profile fields."""
@@ -133,10 +125,10 @@ class StudentProfile(db.Model):
             self.state,
             self.area_type,
             self.education_level,
-            self.course_stream,
+            self.course,
             self.institution_name,
-            self.previous_percentage,
-            self.annual_family_income,
+            self.marks,
+            self.income,
         ]
         filled = sum(1 for value in fields if value is not None and str(value).strip() != "")
         return round((filled / len(fields)) * 100)
@@ -146,13 +138,13 @@ class StudentProfile(db.Model):
 
 
 class Scheme(db.Model):
-    """Stores scholarship and government scheme details and rule criteria."""
+    """Stores scholarship and government scheme details."""
 
     __tablename__ = "schemes"
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    id = db.Column("scheme_id", db.Integer, primary_key=True, autoincrement=True)
     scheme_code = db.Column(db.String(40), unique=True, nullable=False, index=True)
-    scheme_name = db.Column(db.String(200), nullable=False)
+    scheme_name = db.Column("name", db.String(200), nullable=False)
     provider_name = db.Column(db.String(150), nullable=False)
     scheme_type = db.Column(db.String(50), nullable=False)
     short_description = db.Column(db.Text, nullable=False)
@@ -163,19 +155,8 @@ class Scheme(db.Model):
     eligibility_summary = db.Column(db.String(255), nullable=False)
     eligibility_criteria = db.Column(db.Text, nullable=True)
 
-    # Structured fields used by the Phase 3 Python rule-based eligibility engine
-    max_annual_income = db.Column(db.Numeric(12, 2), nullable=True)
-    min_percentage = db.Column(db.Numeric(5, 2), nullable=True)
-    eligible_categories = db.Column(db.String(150), nullable=True)
-    eligible_states = db.Column(db.String(150), nullable=True)
-    eligible_education_levels = db.Column(db.String(200), nullable=True)
-    eligible_gender = db.Column(db.String(40), nullable=False, default="All")
-    requires_rural = db.Column(db.Boolean, nullable=False, default=False)
-    requires_first_graduate = db.Column(db.Boolean, nullable=False, default=False)
-
-    required_documents = db.Column(db.Text, nullable=False)
     application_process = db.Column(db.Text, nullable=False)
-    application_deadline = db.Column(db.String(120), nullable=False)
+    last_date = db.Column(db.Date, nullable=True)  # closing date, if announced
     official_url = db.Column(db.String(255), nullable=False)
 
     # Marks unverified demonstration records vs admin-verified official records
@@ -186,15 +167,55 @@ class Scheme(db.Model):
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now
     )
 
-    # Relationships
-    eligibility_results = db.relationship(
-        "EligibilityResult",
-        back_populates="scheme",
-        cascade="all, delete-orphan",
+    rules = db.relationship(
+        "Rule", back_populates="scheme", cascade="all, delete-orphan", order_by="Rule.id"
+    )
+    documents = db.relationship(
+        "Document", back_populates="scheme", cascade="all, delete-orphan", order_by="Document.id"
     )
 
+    # Display values derived from the rules, used by the listing and detail pages.
+    def _allowed(self, field):
+        values = []
+        for rule in self.rules:
+            if rule.field == field:
+                values += split_values(rule.value)
+        return ", ".join(values)
+
+    def _limit(self, field, op):
+        numbers = [to_number(r.value) for r in self.rules if r.field == field and r.operator == op]
+        return numbers[0] if numbers else None
+
+    @property
+    def eligible_states(self):
+        return self._allowed("state") or "All India"
+
+    @property
+    def eligible_categories(self):
+        return self._allowed("category") or None
+
+    @property
+    def eligible_education_levels(self):
+        return self._allowed("education_level") or None
+
+    @property
+    def eligible_gender(self):
+        return self._allowed("gender") or "All"
+
+    @property
+    def max_annual_income(self):
+        return self._limit("income", "<=")
+
+    @property
+    def min_percentage(self):
+        return self._limit("marks", ">=")
+
+    @property
+    def deadline_label(self):
+        return self.last_date.strftime("%d %b %Y") if self.last_date else "As per official notice"
+
     def documents_list(self):
-        return [item.strip() for item in (self.required_documents or "").splitlines() if item.strip()]
+        return [document.name for document in self.documents]
 
     def steps_list(self):
         return [item.strip() for item in (self.application_process or "").splitlines() if item.strip()]
@@ -206,40 +227,31 @@ class Scheme(db.Model):
         return f"<Scheme {self.scheme_code}: {self.scheme_name}>"
 
 
-class EligibilityResult(db.Model):
-    """Stores eligibility evaluation results for each student-scheme check."""
+class Rule(db.Model):
+    """One eligibility condition: a profile field, a comparison and a value."""
 
-    __tablename__ = "eligibility_results"
+    __tablename__ = "rules"
 
-    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
-    user_id = db.Column(
-        db.Integer,
-        db.ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=True,
-    )
-    student_profile_id = db.Column(
-        db.Integer,
-        db.ForeignKey("student_profiles.id", ondelete="SET NULL"),
-        nullable=True,
-    )
+    id = db.Column("rule_id", db.Integer, primary_key=True, autoincrement=True)
     scheme_id = db.Column(
-        db.Integer,
-        db.ForeignKey("schemes.id", ondelete="CASCADE"),
-        nullable=False,
+        db.Integer, db.ForeignKey("schemes.scheme_id", ondelete="CASCADE"), nullable=False, index=True
     )
-    eligibility_status = db.Column(db.String(40), nullable=False, default="Eligible")
-    match_score = db.Column(db.Integer, nullable=True)  # 0 to 100
-    remarks = db.Column(db.Text, nullable=True)
-    is_sample_result = db.Column(db.Boolean, nullable=False, default=False)
-    checked_at = db.Column(db.DateTime, nullable=False, default=utc_now)
+    field = db.Column(db.String(40), nullable=False)
+    operator = db.Column(db.String(4), nullable=False)
+    value = db.Column(db.Text, nullable=False)
 
-    # Relationships
-    user = db.relationship("User", back_populates="eligibility_results")
-    student_profile = db.relationship("StudentProfile", back_populates="eligibility_results")
-    scheme = db.relationship("Scheme", back_populates="eligibility_results")
+    scheme = db.relationship("Scheme", back_populates="rules")
 
-    def __repr__(self):
-        return (
-            f"<EligibilityResult id={self.id} user_id={self.user_id} "
-            f"scheme_id={self.scheme_id} status={self.eligibility_status} score={self.match_score}>"
-        )
+
+class Document(db.Model):
+    """One document required by a scheme."""
+
+    __tablename__ = "documents"
+
+    id = db.Column("doc_id", db.Integer, primary_key=True, autoincrement=True)
+    scheme_id = db.Column(
+        db.Integer, db.ForeignKey("schemes.scheme_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name = db.Column(db.String(255), nullable=False)
+
+    scheme = db.relationship("Scheme", back_populates="documents")

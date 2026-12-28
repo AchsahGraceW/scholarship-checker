@@ -12,9 +12,6 @@
         <h1 class="fw-bold h2 mb-1">Your Eligibility Results</h1>
         <p class="mb-0">
           Matched against all active schemes with transparent criterion-by-criterion explanations.
-          {% if saved_to_db %}
-            <span class="badge bg-success ms-1">Saved to MySQL</span>
-          {% endif %}
         </p>
       </div>
       <div class="col-lg-4 text-lg-end">
@@ -30,25 +27,19 @@
   <div class="container">
     <!-- Summary Metrics -->
     <div class="row g-3 mb-4">
-      <div class="col-6 col-md-3">
+      <div class="col-4">
         <div class="sc-metric-tile text-center">
           <div class="fs-3 fw-bold text-dark">{{ counts.total }}</div>
           <small class="text-muted">Schemes Checked</small>
         </div>
       </div>
-      <div class="col-6 col-md-3">
+      <div class="col-4">
         <div class="sc-metric-tile text-center border-success border-opacity-25">
           <div class="fs-3 fw-bold text-success">{{ counts.eligible }}</div>
           <small class="text-muted">Eligible</small>
         </div>
       </div>
-      <div class="col-6 col-md-3">
-        <div class="sc-metric-tile text-center border-primary border-opacity-25">
-          <div class="fs-3 fw-bold text-primary">{{ counts.partial }}</div>
-          <small class="text-muted">Partially Eligible</small>
-        </div>
-      </div>
-      <div class="col-6 col-md-3">
+      <div class="col-4">
         <div class="sc-metric-tile text-center">
           <div class="fs-3 fw-bold text-secondary">{{ counts.not_eligible }}</div>
           <small class="text-muted">Not Eligible</small>
@@ -63,8 +54,8 @@
         <div class="col-auto fw-bold text-primary"><i class="bi bi-person-check me-1"></i>Checked Profile:</div>
         {% if summary.name %}<div class="col-auto"><strong>{{ summary.name }}</strong></div>{% endif %}
         {% if summary.education_level %}<div class="col-auto">• {{ summary.education_level }}</div>{% endif %}
-        {% if summary.percentage %}<div class="col-auto">• {{ summary.percentage }}%</div>{% endif %}
-        {% if summary.annual_income %}<div class="col-auto">• Income: ₹{{ summary.annual_income }}</div>{% endif %}
+        {% if summary.marks %}<div class="col-auto">• {{ summary.marks }}%</div>{% endif %}
+        {% if summary.income %}<div class="col-auto">• Income: ₹{{ summary.income }}</div>{% endif %}
         {% if summary.category %}<div class="col-auto">• {{ summary.category }}</div>{% endif %}
         {% if summary.state %}<div class="col-auto">• {{ summary.state }} ({{ summary.area_type or '—' }})</div>{% endif %}
       </div>
@@ -75,7 +66,6 @@
     <div class="d-flex flex-wrap gap-2 mb-4" id="resultFilterTabs">
       <button type="button" class="btn btn-sc-primary btn-sm result-filter-btn" data-status="all">All ({{ counts.total }})</button>
       <button type="button" class="btn btn-sc-outline btn-sm result-filter-btn" data-status="Eligible">Eligible ({{ counts.eligible }})</button>
-      <button type="button" class="btn btn-sc-outline btn-sm result-filter-btn" data-status="Partially Eligible">Partially Eligible ({{ counts.partial }})</button>
       <button type="button" class="btn btn-sc-outline btn-sm result-filter-btn" data-status="Not Eligible">Not Eligible ({{ counts.not_eligible }})</button>
     </div>
 
@@ -86,8 +76,8 @@
         <div class="row g-4 align-items-start">
           <div class="col-lg-8">
             <div class="d-flex flex-wrap gap-2 mb-2">
-              <span class="badge {% if item.status == 'Eligible' %}badge-eligible{% elif item.status == 'Partially Eligible' %}badge-potential{% else %}badge-not-eligible{% endif %} rounded-pill px-3 py-1">
-                <i class="bi {% if item.status == 'Eligible' %}bi-check-circle-fill{% elif item.status == 'Partially Eligible' %}bi-exclamation-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
+              <span class="badge {% if item.status == 'Eligible' %}badge-eligible{% else %}badge-not-eligible{% endif %} rounded-pill px-3 py-1">
+                <i class="bi {% if item.status == 'Eligible' %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %} me-1"></i>
                 {{ item.status }}
               </span>
               <span class="badge badge-type rounded-pill px-3 py-1">{{ item.scheme.scheme_type }}</span>
@@ -109,8 +99,8 @@
               </div>
               <div class="col-md-6">
                 <div class="bg-light rounded-3 p-3 h-100">
-                  <div class="text-muted mb-1"><i class="bi bi-calendar-event-fill text-primary me-1"></i>Deadline</div>
-                  <div class="fw-semibold text-dark">{{ item.scheme.application_deadline }}</div>
+                  <div class="text-muted mb-1"><i class="bi bi-calendar-event-fill text-primary me-1"></i>Last date</div>
+                  <div class="fw-semibold text-dark">{{ item.scheme.deadline_label }}</div>
                 </div>
               </div>
             </div>
@@ -127,15 +117,12 @@
                 </ul>
               </div>
               {% endif %}
-              {% if item.failed_criteria or item.missing_info %}
+              {% if item.failed_criteria %}
               <div class="col-md-6">
-                <div class="fw-semibold text-danger mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Unmet / To Verify</div>
+                <div class="fw-semibold text-danger mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Not met ({{ item.failed_criteria | length }})</div>
                 <ul class="list-unstyled mb-0 d-grid gap-1 text-muted">
                   {% for c in item.failed_criteria %}
                     <li><i class="bi bi-x text-danger me-1"></i>{{ c }}</li>
-                  {% endfor %}
-                  {% for m in item.missing_info %}
-                    <li><i class="bi bi-question-circle text-warning me-1"></i>{{ m }}</li>
                   {% endfor %}
                 </ul>
               </div>
@@ -157,18 +144,10 @@
 
           <div class="col-lg-4 d-flex flex-column gap-2 ps-lg-4 border-lg-start">
             <div class="bg-light rounded-3 p-3 text-center mb-2">
-              <div class="small text-muted">Criteria Match Score</div>
-              <div class="display-6 fw-bold {% if item.status == 'Eligible' %}text-success{% elif item.status == 'Partially Eligible' %}text-primary{% else %}text-secondary{% endif %}">
-                {{ item.match_score }}%
+              <div class="small text-muted">Conditions met</div>
+              <div class="display-6 fw-bold {% if item.status == 'Eligible' %}text-success{% else %}text-secondary{% endif %}">
+                {{ item.passed_criteria | length }} / {{ (item.passed_criteria | length) + (item.failed_criteria | length) }}
               </div>
-              <div class="progress mt-2" style="height: 8px;">
-                <div
-                  class="progress-bar {% if item.status == 'Eligible' %}bg-success{% elif item.status == 'Partially Eligible' %}bg-primary{% else %}bg-secondary{% endif %}"
-                  role="progressbar"
-                  style="width: {{ item.match_score }}%;"
-                ></div>
-              </div>
-              <small class="text-muted d-block mt-1" style="font-size:0.72rem;">Preliminary rule-based score</small>
             </div>
 
             <a href="{{ url_for('scheme_details', scheme_id=item.scheme.id) }}" class="btn btn-sc-primary w-100">

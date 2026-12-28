@@ -1,273 +1,184 @@
 """
-Python Rule-Based Eligibility Engine for ScholarConnect.
+Rule-based eligibility engine for ScholarConnect (report section 5.4).
 
-Compares a student's details (from a form submission or saved StudentProfile)
-against every active scholarship/scheme stored in the database and produces an
-explainable match result:
-  - status: "Eligible" | "Partially Eligible" | "Not Eligible"
-  - match_score: 0 to 100
-  - passed_criteria: human-readable list of satisfied conditions
-  - failed_criteria: human-readable list of unmet conditions
-  - missing_info: list of optional/missing inputs needing verification
-  - remarks: concise one-line summary
+A scheme is a list of rules (field, operator, value). A student is eligible only
+when every rule is satisfied. A rule whose profile field is empty counts as not
+satisfied. Each result lists the conditions that passed and failed.
 
-NOTE: Results are preliminary rule-based checks. Final verification and
-approval are always handled by the respective government departments.
+NOTE: Results are preliminary. Final verification and approval are handled by the
+respective government departments.
 """
 
+import math
+import operator
 
-def _split_csv(value):
-    """Split a comma-separated string into normalized lowercase items."""
-    if not value:
-        return []
-    return [part.strip().lower() for part in str(value).split(",") if part.strip()]
+# Fixed lists shared by the forms, the server-side validation and the rules.
+CHOICES = {
+    "gender": ["Female", "Male", "Other", "Prefer not to say"],
+    "category": ["General", "OBC", "SC", "ST", "EWS", "Minority"],
+    "state": [
+        "Karnataka", "Andhra Pradesh", "Kerala", "Maharashtra", "Tamil Nadu", "Telangana",
+        "Delhi", "Gujarat", "Rajasthan", "Uttar Pradesh", "West Bengal", "Other",
+    ],
+    "area_type": ["Urban", "Rural"],
+    "education_level": [
+        "Pre-Matric (Class 1–10)", "Post-Matric / PUC", "Diploma",
+        "Undergraduate", "Postgraduate", "PhD",
+    ],
+    "course": [
+        "Class 1–10", "PUC - Science", "PUC - Commerce", "PUC - Arts",
+        "Diploma - Engineering", "Diploma - Other", "B.E. / B.Tech", "B.Sc", "B.Com", "B.A",
+        "BBA / BCA", "MBBS / Medical", "M.Tech", "M.Sc", "MBA / MCA", "PhD", "Other",
+    ],
+    "occupation": [
+        "Agriculture / Farmer", "Salaried (Private)", "Salaried (Government)",
+        "Self-Employed / Business", "Daily Wage / Labour", "Other",
+    ],
+    "first_graduate": ["yes", "no"],
+}
+
+NUMERIC_FIELDS = ("age", "income", "marks")
+
+FIELD_LABELS = {
+    "age": "Age",
+    "gender": "Gender",
+    "category": "Category",
+    "state": "Domicile state",
+    "area_type": "Area type",
+    "education_level": "Education level",
+    "course": "Course",
+    "marks": "Marks",
+    "income": "Annual family income",
+    "occupation": "Parent occupation",
+    "first_graduate": "First-generation graduate",
+}
+
+NUMERIC_OPERATORS = ("<=", ">=", "=")
+CHOICE_OPERATORS = ("=", "in")
+
+OPS = {
+    "=": operator.eq,
+    "<=": operator.le,
+    ">=": operator.ge,
+    "in": lambda actual, allowed: actual in allowed,
+}
 
 
-def _normalize_education(value):
-    """Normalize education level labels so minor phrasing differences match."""
-    text = (value or "").strip().lower()
-    if "pre-matric" in text or "school" in text or "10" in text:
-        return "pre-matric"
-    if "post-matric" in text or "puc" in text or "12" in text or "11" in text:
-        return "post-matric / puc"
-    if "diploma" in text:
-        return "diploma"
-    if "undergraduate" in text or "b.e" in text or "b.tech" in text or "b.sc" in text or "ug" in text:
-        return "undergraduate"
-    if "postgraduate" in text or "m.tech" in text or "m.sc" in text or "mba" in text or "pg" in text:
-        return "postgraduate"
-    if "phd" in text or "research" in text or "doctorate" in text:
-        return "phd"
-    return text
+def split_values(value):
+    """Split the comma-separated value of an 'in' rule."""
+    return [part.strip() for part in str(value).split(",") if part.strip()]
 
 
-def _get_attr(obj, key, default=None):
-    """Read a field cleanly from either a dict or an ORM / SimpleNamespace object."""
-    if isinstance(obj, dict):
-        return obj.get(key, default)
-    return getattr(obj, key, default)
-
-
-def _to_float(value):
-    """Safely convert numeric/string inputs to float, returning None if blank/invalid."""
-    if value is None or str(value).strip() == "":
-        return None
+def to_number(value):
+    """Convert form or database input to a finite float, or None."""
     try:
-        return float(value)
+        number = float(value)
     except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
-def _to_bool(value):
-    """Safely parse checkbox/boolean inputs."""
-    if isinstance(value, bool):
-        return value
-    if value is None:
+def _actual_value(profile, field):
+    """Read one profile field in the form the rules compare against."""
+    value = profile.get(field)
+    if field == "first_graduate":
+        if value is None:
+            return None
+        return "yes" if value in (True, "yes", "on", "true", "1") else "no"
+    if field in NUMERIC_FIELDS:
+        return to_number(value)
+    text = str(value or "").strip()
+    return text or None
+
+
+def rule_passes(profile, field, op, value):
+    """True when the profile satisfies one rule."""
+    actual = _actual_value(profile, field)
+    if actual is None:
         return False
-    return str(value).strip().lower() in {"true", "1", "yes", "on"}
+    if field in NUMERIC_FIELDS:
+        expected = to_number(value)
+        return expected is not None and OPS[op](actual, expected)
+    if op == "in":
+        return OPS[op](actual.lower(), [item.lower() for item in split_values(value)])
+    return OPS[op](actual.lower(), str(value).strip().lower())
 
 
-def evaluate_scheme(student_data, scheme):
-    """
-    Evaluate a single student profile dict against a single scheme object/dict.
+def is_eligible(profile, rules):
+    """A scheme matches only if all of its rules are satisfied."""
+    return all(rule_passes(profile, *rule) for rule in rules)
 
-    Returns a dictionary containing status, match_score, passed_criteria,
-    failed_criteria, missing_info, and remarks.
-    """
-    passed = []
-    failed = []
-    missing = []
 
-    # Read normalized student fields
-    state = str(_get_attr(student_data, "state", "") or "").strip()
-    category = str(_get_attr(student_data, "category", "") or "").strip()
-    gender = str(_get_attr(student_data, "gender", "") or "").strip()
-    area_type = str(_get_attr(student_data, "area_type", "") or "").strip()
-    education_raw = str(_get_attr(student_data, "education_level", "") or "").strip()
-    education = _normalize_education(education_raw)
-    income = _to_float(_get_attr(student_data, "annual_income"))
-    if income is None:
-        income = _to_float(_get_attr(student_data, "annual_family_income"))
-    percentage = _to_float(_get_attr(student_data, "percentage"))
-    if percentage is None:
-        percentage = _to_float(_get_attr(student_data, "previous_percentage"))
-    first_graduate = _to_bool(_get_attr(student_data, "first_graduate", False))
+def _format_number(field, number):
+    if field == "income":
+        return f"₹{number:,.0f}"
+    if field == "marks":
+        return f"{number:g}%"
+    return f"{number:g}"
 
-    # Weighted checks: (weight, result) where result is True/False/None (missing)
-    checks = []
 
-    # 1. State / Domicile check (weight 20)
-    eligible_states = _split_csv(_get_attr(scheme, "eligible_states"))
-    if not eligible_states or "all india" in eligible_states or "all" in eligible_states:
-        passed.append("Open to students across all Indian states.")
-        checks.append((20, True))
-    elif not state:
-        missing.append("Domicile state not provided.")
-        checks.append((20, None))
-    elif state.lower() in eligible_states:
-        passed.append(f"Domicile state matches ({state}).")
-        checks.append((20, True))
-    else:
-        allowed_label = _get_attr(scheme, "eligible_states")
-        failed.append(f"Requires domicile in {allowed_label} (you entered {state}).")
-        checks.append((20, False))
+def describe_rule(field, op, value):
+    """Plain-language statement of what a rule requires."""
+    label = FIELD_LABELS.get(field, field)
+    if field in NUMERIC_FIELDS:
+        word = {"<=": "at most", ">=": "at least", "=": "exactly"}[op]
+        return f"{label} must be {word} {_format_number(field, to_number(value))}"
+    if field == "first_graduate":
+        return f"{label}: {value}"
+    if op == "in":
+        return f"{label} must be one of: {', '.join(split_values(value))}"
+    return f"{label} must be {value}"
 
-    # 2. Annual family income check (weight 25)
-    max_income = _to_float(_get_attr(scheme, "max_annual_income"))
-    if max_income is None or max_income <= 0:
-        passed.append("No strict income ceiling specified.")
-        checks.append((25, True))
-    elif income is None:
-        missing.append("Annual family income not provided.")
-        checks.append((25, None))
-    elif income <= max_income:
-        passed.append(f"Annual income ₹{income:,.0f} is within limit (≤ ₹{max_income:,.0f}).")
-        checks.append((25, True))
-    else:
-        failed.append(f"Annual income ₹{income:,.0f} exceeds limit (≤ ₹{max_income:,.0f}).")
-        checks.append((25, False))
 
-    # 3. Academic marks percentage check (weight 20)
-    min_pct = _to_float(_get_attr(scheme, "min_percentage"))
-    if min_pct is None or min_pct <= 0:
-        passed.append("No minimum marks cutoff specified.")
-        checks.append((20, True))
-    elif percentage is None:
-        missing.append("Previous exam percentage not provided.")
-        checks.append((20, None))
-    elif percentage >= min_pct:
-        passed.append(f"Academic score {percentage:g}% meets minimum ({min_pct:g}%).")
-        checks.append((20, True))
-    else:
-        failed.append(f"Academic score {percentage:g}% is below minimum ({min_pct:g}%).")
-        checks.append((20, False))
+def explain_rule(profile, field, op, value):
+    """Return (passed, message) for one rule."""
+    requirement = describe_rule(field, op, value)
+    actual = _actual_value(profile, field)
+    if actual is None:
+        return False, f"{requirement} (not provided)."
+    shown = _format_number(field, actual) if field in NUMERIC_FIELDS else actual
+    return rule_passes(profile, field, op, value), f"{requirement} (yours: {shown})."
 
-    # 4. Education level check (weight 15)
-    eligible_edu_raw = _get_attr(scheme, "eligible_education_levels")
-    eligible_edu = [_normalize_education(e) for e in _split_csv(eligible_edu_raw)]
-    if not eligible_edu:
-        passed.append("Applicable across multiple education levels.")
-        checks.append((15, True))
-    elif not education:
-        missing.append("Education level not provided.")
-        checks.append((15, None))
-    elif education in eligible_edu:
-        passed.append(f"Education level matches ({education_raw}).")
-        checks.append((15, True))
-    else:
-        failed.append(f"Requires {eligible_edu_raw} (you entered {education_raw}).")
-        checks.append((15, False))
 
-    # 5. Category check (weight 10)
-    eligible_cats = _split_csv(_get_attr(scheme, "eligible_categories"))
-    if not eligible_cats or "all" in eligible_cats or "all categories" in eligible_cats:
-        passed.append("Open to all categories.")
-        checks.append((10, True))
-    elif not category:
-        missing.append("Social category not provided.")
-        checks.append((10, None))
-    elif category.lower() in eligible_cats:
-        passed.append(f"Category matches ({category}).")
-        checks.append((10, True))
-    else:
-        allowed_cats = _get_attr(scheme, "eligible_categories")
-        failed.append(f"Open to {allowed_cats} (you entered {category}).")
-        checks.append((10, False))
+def rules_of(scheme):
+    """Rules as tuples, from a Scheme model or a seed-data dict."""
+    if isinstance(scheme, dict):
+        return [tuple(rule) for rule in scheme["rules"]]
+    return [(rule.field, rule.operator, rule.value) for rule in scheme.rules]
 
-    # 6. Gender check (weight 10)
-    eligible_gender = str(_get_attr(scheme, "eligible_gender", "All") or "All").strip()
-    if eligible_gender.lower() in {"all", "any", ""}:
-        passed.append("Open to all genders.")
-        checks.append((10, True))
-    elif not gender:
-        missing.append("Gender not provided.")
-        checks.append((10, None))
-    elif gender.lower() == eligible_gender.lower():
-        passed.append(f"Gender criteria matches ({gender}).")
-        checks.append((10, True))
-    else:
-        failed.append(f"Restricted to {eligible_gender} students (you entered {gender}).")
-        checks.append((10, False))
 
-    # 7. Optional special conditions (rural / first graduate)
-    requires_rural = _to_bool(_get_attr(scheme, "requires_rural", False))
-    if requires_rural:
-        if not area_type:
-            missing.append("Area type (Rural/Urban) required to confirm this scheme.")
-            checks.append((10, None))
-        elif area_type.lower() == "rural":
-            passed.append("Rural residency condition met.")
-            checks.append((10, True))
-        else:
-            failed.append("Requires Rural background (you entered Urban).")
-            checks.append((10, False))
+def evaluate_scheme(profile, scheme):
+    """Check one profile against one scheme and explain the outcome."""
+    rules = rules_of(scheme)
+    passed, failed = [], []
+    for rule in rules:
+        ok, message = explain_rule(profile, *rule)
+        (passed if ok else failed).append(message)
 
-    requires_first_grad = _to_bool(_get_attr(scheme, "requires_first_graduate", False))
-    if requires_first_grad:
-        if first_graduate:
-            passed.append("First-generation graduate condition met.")
-            checks.append((10, True))
-        elif _get_attr(student_data, "first_graduate") is None:
-            missing.append("First-graduate status needs confirmation on the official portal.")
-            checks.append((10, None))
-        else:
-            failed.append("Requires being a first-generation college graduate.")
-            checks.append((10, False))
-
-    # Compute weighted match score
-    total_weight = sum(weight for weight, _ in checks)
-    earned_weight = sum(weight for weight, outcome in checks if outcome is True)
-    match_score = round((earned_weight / total_weight) * 100) if total_weight else 0
-
-    # Determine final preliminary eligibility status
-    if not failed and not missing:
+    if is_eligible(profile, rules):
         status = "Eligible"
-        remarks = "All listed preliminary criteria are satisfied. Verify final rules on the official portal."
-    elif len(failed) == 0 and missing:
-        status = "Partially Eligible"
-        remarks = f"No conflicts found, but please verify: {missing[0]}"
-    elif len(failed) == 1 and match_score >= 65:
-        status = "Partially Eligible"
-        remarks = f"Close match — 1 condition did not meet: {failed[0]}"
+        remarks = "All listed conditions are satisfied. Verify final rules on the official portal."
     else:
         status = "Not Eligible"
-        remarks = f"{len(failed)} criterion/criteria not satisfied (e.g., {failed[0]})."
+        remarks = f"{len(failed)} of {len(rules)} conditions not met: {failed[0]}"
 
     return {
         "scheme": scheme,
         "status": status,
-        "eligibility_status": status,
-        "match_score": match_score,
         "passed_criteria": passed,
         "failed_criteria": failed,
-        "missing_info": missing,
         "remarks": remarks,
-        "is_sample_result": False,
     }
 
 
-def evaluate_all_schemes(student_data, schemes):
-    """
-    Evaluate a student against a collection of schemes and sort results:
-      1. Eligible (highest match score first)
-      2. Partially Eligible (highest match score first)
-      3. Not Eligible (highest match score first)
-    """
-    status_order = {
-        "Eligible": 0,
-        "Partially Eligible": 1,
-        "Not Eligible": 2,
-    }
-    results = [evaluate_scheme(student_data, scheme) for scheme in schemes]
-    results.sort(key=lambda r: (status_order.get(r["status"], 3), -r["match_score"]))
+def evaluate_all_schemes(profile, schemes):
+    """Evaluate every scheme: eligible first, then those closest to matching."""
+    results = [evaluate_scheme(profile, scheme) for scheme in schemes]
+    results.sort(key=lambda r: (r["status"] != "Eligible", len(r["failed_criteria"])))
     return results
 
 
 def summarize_results(results):
-    """Return quick summary counts for UI metric cards."""
-    return {
-        "total": len(results),
-        "eligible": sum(1 for r in results if r["status"] == "Eligible"),
-        "partial": sum(1 for r in results if r["status"] == "Partially Eligible"),
-        "not_eligible": sum(1 for r in results if r["status"] == "Not Eligible"),
-    }
+    """Summary counts for the results page."""
+    eligible = sum(1 for r in results if r["status"] == "Eligible")
+    return {"total": len(results), "eligible": eligible, "not_eligible": len(results) - eligible}
