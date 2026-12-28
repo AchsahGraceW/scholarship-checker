@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Scheme' if mode == 'edit' else 'Add New Scheme' }} – Admin – ScholarConnect{% endblock %}
+
+{% block content %}
+<section class="sc-page-banner">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{{ url_for('admin_dashboard') }}" class="text-white-50">Admin Dashboard</a></li>
+        <li class="breadcrumb-item active text-white">{{ 'Edit Scheme' if mode == 'edit' else 'Add Scheme' }}</li>
+      </ol>
+    </nav>
+    <h1 class="fw-bold h2 mb-0">
+      {{ 'Edit Scholarship / Scheme' if mode == 'edit' else 'Add New Scholarship / Scheme' }}
+    </h1>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <form method="POST" class="needs-validation" novalidate>
+      <div class="row g-4">
+        <div class="col-12">
+          <div class="sc-card p-4">
+            <h5 class="fw-bold text-primary mb-3">1. Basic Scheme Information</h5>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Scheme Code <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="scheme_code" value="{{ scheme.scheme_code if scheme else '' }}" placeholder="e.g., KA-SSP-2026" required />
+              </div>
+              <div class="col-md-8">
+                <label class="form-label">Scheme Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="scheme_name" value="{{ scheme.scheme_name if scheme else '' }}" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Provider / Department <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="provider_name" value="{{ scheme.provider_name if scheme else '' }}" required />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Scheme Type <span class="text-danger">*</span></label>
+                <select class="form-select" name="scheme_type" required>
+                  {% for t in ['Central Scholarship', 'State Scholarship', 'Merit Scholarship', 'Welfare Scheme'] %}
+                    <option value="{{ t }}" {% if scheme and scheme.scheme_type == t %}selected{% endif %}>{{ t }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select class="form-select" name="status">
+                  <option value="active" {% if not scheme or scheme.status == 'active' %}selected{% endif %}>Active</option>
+                  <option value="inactive" {% if scheme and scheme.status == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Short Description <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="short_description" rows="2" required>{{ scheme.short_description if scheme else '' }}</textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Full Description</label>
+                <textarea class="form-control" name="full_description" rows="3">{{ scheme.full_description if scheme and scheme.full_description else '' }}</textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12">
+          <div class="sc-card p-4">
+            <h5 class="fw-bold text-primary mb-3">2. Eligibility Rule Criteria (Used by Python Engine)</h5>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label">Max Annual Income (₹)</label>
+                <input type="number" min="0" step="1000" class="form-control" name="max_annual_income" value="{{ scheme.max_annual_income | int if scheme and scheme.max_annual_income else '' }}" placeholder="Blank = no limit" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Minimum Marks (%)</label>
+                <input type="number" min="0" max="100" step="0.5" class="form-control" name="min_percentage" value="{{ scheme.min_percentage if scheme and scheme.min_percentage else '' }}" placeholder="Blank = no cutoff" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Eligible Gender</label>
+                <select class="form-select" name="eligible_gender">
+                  {% for g in ['All', 'Female', 'Male'] %}
+                    <option value="{{ g }}" {% if scheme and scheme.eligible_gender == g %}selected{% endif %}>{{ g }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Eligible States (comma-separated)</label>
+                <input type="text" class="form-control" name="eligible_states" value="{{ scheme.eligible_states if scheme and scheme.eligible_states else 'All India' }}" placeholder="All India or Karnataka" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Eligible Categories (comma-separated)</label>
+                <input type="text" class="form-control" name="eligible_categories" value="{{ scheme.eligible_categories if scheme and scheme.eligible_categories else 'General, OBC, SC, ST, EWS, Minority' }}" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Eligible Education Levels</label>
+                <input type="text" class="form-control" name="eligible_education_levels" value="{{ scheme.eligible_education_levels if scheme and scheme.eligible_education_levels else '' }}" placeholder="Undergraduate, Postgraduate" />
+              </div>
+              <div class="col-12">
+                <label class="form-label">Eligibility Summary <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="eligibility_summary" value="{{ scheme.eligibility_summary if scheme else '' }}" placeholder="e.g., UG/PG • Income ≤ ₹4.5L • Min 80%" required />
+              </div>
+              <div class="col-12">
+                <label class="form-label">Detailed Eligibility Criteria (one bullet per line)</label>
+                <textarea class="form-control" name="eligibility_criteria" rows="3">{{ scheme.eligibility_criteria if scheme and scheme.eligibility_criteria else '' }}</textarea>
+              </div>
+              <div class="col-md-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" name="requires_rural" id="requires_rural" {% if scheme and scheme.requires_rural %}checked{% endif %} />
+                  <label class="form-check-label small" for="requires_rural">Requires Rural residency</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" name="requires_first_graduate" id="requires_first_graduate" {% if scheme and scheme.requires_first_graduate %}checked{% endif %} />
+                  <label class="form-check-label small" for="requires_first_graduate">Requires First-Graduate status</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" name="is_demo_data" id="is_demo_data" {% if scheme and scheme.is_demo_data %}checked{% endif %} />
+                  <label class="form-check-label small" for="is_demo_data">Mark as Demonstration Data</label>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12">
+          <div class="sc-card p-4">
+            <h5 class="fw-bold text-primary mb-3">3. Benefits, Documents &amp; Official Portal</h5>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">Benefits Summary <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="benefits_summary" value="{{ scheme.benefits_summary if scheme else '' }}" required />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Application Deadline <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="application_deadline" value="{{ scheme.application_deadline if scheme else '' }}" placeholder="e.g., 31 Oct 2026" required />
+              </div>
+              <div class="col-12">
+                <label class="form-label">Benefits Details</label>
+                <textarea class="form-control" name="benefits_details" rows="2">{{ scheme.benefits_details if scheme and scheme.benefits_details else '' }}</textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Required Documents (one per line) <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="required_documents" rows="4" required>{{ scheme.required_documents if scheme else '' }}</textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Application Process Steps (one per line) <span class="text-danger">*</span></label>
+                <textarea class="form-control" name="application_process" rows="4" required>{{ scheme.application_process if scheme else '' }}</textarea>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Official Government Portal URL <span class="text-danger">*</span></label>
+                <input type="url" class="form-control" name="official_url" value="{{ scheme.official_url if scheme else '' }}" placeholder="https://scholarships.gov.in" required />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 d-flex justify-content-end gap-2">
+          <a href="{{ url_for('admin_dashboard') }}" class="btn btn-sc-outline">Cancel</a>
+          <button type="submit" class="btn btn-sc-primary px-4">
+            <i class="bi bi-check-lg me-1"></i>{{ 'Save Changes' if mode == 'edit' else 'Create Scheme' }}
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

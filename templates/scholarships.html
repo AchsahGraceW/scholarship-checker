@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Scholarships &amp; Schemes – ScholarConnect{% endblock %}
+
+{% block content %}
+<section class="sc-page-banner">
+  <div class="container">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-8">
+        <span class="badge bg-white bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">
+          <i class="bi bi-collection-fill me-1"></i>Scholarship Catalog
+        </span>
+        <h1 class="fw-bold h2 mb-1">Explore Scholarships &amp; Government Schemes</h1>
+        <p class="mb-0">
+          Search and filter central, state, merit, and welfare schemes. All entries currently
+          loaded are labelled <strong>Demo Data</strong> for Phase 1 demonstration.
+        </p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <a href="{{ url_for('eligibility') }}" class="btn btn-light text-primary fw-bold px-4 rounded-3">
+          <i class="bi bi-check2-circle me-1"></i>Check Eligibility
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <!-- Demo Data Notice -->
+    <div class="alert alert-warning border-0 shadow-sm rounded-3 d-flex align-items-start gap-2 mb-4">
+      <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+      <div class="small">
+        <strong>Demonstration Data Notice:</strong> Amounts, eligibility thresholds, and deadlines
+        below are unverified sample records inserted for Phase 1 UI and database testing. Always
+        confirm exact rules on the linked official government portal before applying.
+      </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="sc-card p-4 mb-4">
+      <div class="row g-3 align-items-end">
+        <div class="col-lg-4">
+          <label for="schemeSearch" class="form-label small">Search Scholarships</label>
+          <div class="input-group">
+            <span class="input-group-text bg-light"><i class="bi bi-search text-primary"></i></span>
+            <input type="text" id="schemeSearch" class="form-control" placeholder="Search by name, keyword, category..." />
+          </div>
+        </div>
+        <div class="col-md-4 col-lg-3">
+          <label for="filterType" class="form-label small">Scheme Type</label>
+          <select id="filterType" class="form-select">
+            <option value="">All Types</option>
+            {% for t in scheme_types %}
+              <option value="{{ t }}">{{ t }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4 col-lg-2">
+          <label for="filterState" class="form-label small">State</label>
+          <select id="filterState" class="form-select">
+            <option value="">All States</option>
+            {% for st in states %}
+              <option value="{{ st }}">{{ st }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4 col-lg-2">
+          <label for="filterIncome" class="form-label small">Your Income</label>
+          <select id="filterIncome" class="form-select">
+            <option value="">Any Income</option>
+            <option value="200000">Up to ₹2,00,000</option>
+            <option value="300000">Up to ₹3,00,000</option>
+            <option value="500000">Up to ₹5,00,000</option>
+            <option value="800000">Up to ₹8,00,000</option>
+          </select>
+        </div>
+        <div class="col-lg-1 d-grid">
+          <button type="button" id="resetFilters" class="btn btn-sc-outline" title="Reset Filters">
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results Count -->
+    <div class="d-flex justify-content-between align-items-center mb-3 small text-muted">
+      <span>Showing <strong id="resultsCount" class="text-dark">{{ schemes | length }}</strong> demonstration scheme(s)</span>
+      <span><i class="bi bi-database me-1"></i>Source: {% if db_connected %}MySQL Database{% else %}Local Demo Preview{% endif %}</span>
+    </div>
+
+    <!-- Scholarship Cards Grid -->
+    <div class="row g-4" id="schemeGrid">
+      {% for scheme in schemes %}
+      <div
+        class="col-md-6 col-lg-4 scheme-item"
+        data-search="{{ (scheme.scheme_name ~ ' ' ~ scheme.provider_name ~ ' ' ~ scheme.short_description ~ ' ' ~ scheme.eligibility_summary ~ ' ' ~ (scheme.eligible_categories or '')) | lower }}"
+        data-type="{{ scheme.scheme_type }}"
+        data-state="{{ scheme.eligible_states or 'All India' }}"
+        data-max-income="{{ scheme.max_annual_income | int if scheme.max_annual_income else 0 }}"
+      >
+        <div class="sc-card sc-card-hover p-4 h-100 d-flex flex-column">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <span class="badge badge-type rounded-pill px-3 py-1">{{ scheme.scheme_type }}</span>
+            {% if scheme.is_demo_data %}
+              <span class="badge badge-demo rounded-pill px-2 py-1"><i class="bi bi-info-circle me-1"></i>Demo Data</span>
+            {% endif %}
+          </div>
+
+          <h5 class="fw-bold mb-1">{{ scheme.scheme_name }}</h5>
+          <p class="small text-primary fw-semibold mb-2">{{ scheme.provider_name }}</p>
+          <p class="small text-muted mb-3">{{ scheme.short_description }}</p>
+
+          <div class="bg-light rounded-3 p-3 small mb-3 d-grid gap-2">
+            <div>
+              <i class="bi bi-gift-fill text-primary me-2"></i>
+              <strong>Benefits:</strong> {{ scheme.benefits_summary }}
+            </div>
+            <div>
+              <i class="bi bi-person-check-fill text-primary me-2"></i>
+              <strong>Eligibility:</strong> {{ scheme.eligibility_summary }}
+            </div>
+            <div>
+              <i class="bi bi-calendar-event-fill text-primary me-2"></i>
+              <strong>Deadline:</strong> {{ scheme.application_deadline }}
+            </div>
+          </div>
+
+          <div class="mt-auto d-flex gap-2">
+            <a href="{{ url_for('scheme_details', scheme_id=scheme.id) }}" class="btn btn-sc-primary btn-sm flex-grow-1">
+              <i class="bi bi-file-text me-1"></i>View Details
+            </a>
+            <a href="{{ scheme.official_url }}" target="_blank" rel="noopener" class="btn btn-sc-outline btn-sm" title="Visit Official Portal">
+              <i class="bi bi-box-arrow-up-right"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Empty Filter State -->
+    <div id="noResultsState" class="text-center py-5 d-none">
+      <div class="sc-icon-box sc-icon-box-lg mx-auto mb-3"><i class="bi bi-search"></i></div>
+      <h5 class="fw-bold">No matching schemes found</h5>
+      <p class="text-muted small">Try clearing one or more filters or using a different keyword.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

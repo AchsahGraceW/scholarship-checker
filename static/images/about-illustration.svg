@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 340" role="img" aria-label="Centralized scholarship guidance illustration">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b4db8"/>
+      <stop offset="100%" stop-color="#2c84ff"/>
+    </linearGradient>
+    <filter id="s1" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#0b4db8" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect x="20" y="20" width="440" height="300" rx="28" fill="#eef5ff"/>
+  <circle cx="95" cy="95" r="45" fill="#dcebff"/>
+  <circle cx="395" cy="255" r="55" fill="#dcebff"/>
+
+  <!-- Central hub -->
+  <g filter="url(#s1)">
+    <rect x="165" y="110" width="150" height="120" rx="22" fill="url(#g1)"/>
+    <path d="M240 138l36 16-36 16-36-16 36-16z" fill="#ffffff"/>
+    <path d="M218 161v16c0 7 10 13 22 13s22-6 22-13v-16l-22 10-22-10z" fill="#dcebff"/>
+    <text x="240" y="212" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#ffffff">ScholarConnect</text>
+  </g>
+
+  <!-- Satellite cards -->
+  <g filter="url(#s1)">
+    <rect x="46" y="64" width="102" height="54" rx="14" fill="#ffffff"/>
+    <text x="97" y="88" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0b4db8">Student Profile</text>
+    <text x="97" y="104" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9.5" fill="#5a6b84">Income • Marks</text>
+  </g>
+
+  <g filter="url(#s1)">
+    <rect x="332" y="64" width="102" height="54" rx="14" fill="#ffffff"/>
+    <text x="383" y="88" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0b4db8">Scheme Rules</text>
+    <text x="383" y="104" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9.5" fill="#5a6b84">MySQL Criteria</text>
+  </g>
+
+  <g filter="url(#s1)">
+    <rect x="46" y="222" width="102" height="54" rx="14" fill="#ffffff"/>
+    <text x="97" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0b4db8">Documents</text>
+    <text x="97" y="262" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9.5" fill="#5a6b84">Clear Checklist</text>
+  </g>
+
+  <g filter="url(#s1)">
+    <rect x="332" y="222" width="102" height="54" rx="14" fill="#ffffff"/>
+    <text x="383" y="246" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="11" font-weight="700" fill="#0b4db8">Official Portal</text>
+    <text x="383" y="262" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="9.5" fill="#5a6b84">Apply Directly</text>
+  </g>
+
+  <!-- Connector lines -->
+  <line x1="148" y1="95" x2="170" y2="128" stroke="#6aa6f7" stroke-width="2.5" stroke-dasharray="5 5"/>
+  <line x1="332" y1="95" x2="310" y2="128" stroke="#6aa6f7" stroke-width="2.5" stroke-dasharray="5 5"/>
+  <line x1="148" y1="242" x2="170" y2="210" stroke="#6aa6f7" stroke-width="2.5" stroke-dasharray="5 5"/>
+  <line x1="332" y1="242" x2="310" y2="210" stroke="#6aa6f7" stroke-width="2.5" stroke-dasharray="5 5"/>
+</svg>

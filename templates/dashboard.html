@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard – ScholarConnect{% endblock %}
+
+{% block content %}
+<!-- Welcome Banner -->
+<section class="sc-page-banner">
+  <div class="container">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-8">
+        <span class="badge bg-white bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">
+          <i class="bi bi-speedometer2 me-1"></i>Student Dashboard
+        </span>
+        <h1 class="fw-bold h2 mb-1">Welcome, {{ student.full_name }}!</h1>
+        <p class="mb-0">
+          Review your profile completeness, personalized scholarship recommendations, and saved eligibility checks.
+        </p>
+      </div>
+      <div class="col-lg-4 text-lg-end">
+        <a href="{{ url_for('eligibility') }}" class="btn btn-light text-primary fw-bold px-4 py-2 rounded-3 me-2 mb-2 mb-sm-0">
+          <i class="bi bi-check2-circle me-1"></i>Check Eligibility
+        </a>
+        <a href="{{ url_for('profile') }}" class="btn btn-outline-light fw-semibold px-3 py-2 rounded-3">
+          <i class="bi bi-person-gear me-1"></i>Edit Profile
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <!-- Metric Row -->
+    <div class="row g-4 mb-4">
+      <div class="col-sm-6 col-lg-3">
+        <div class="sc-metric-tile d-flex align-items-center gap-3">
+          <div class="sc-icon-box"><i class="bi bi-journal-bookmark-fill"></i></div>
+          <div>
+            <div class="fs-4 fw-bold">{{ total_schemes }}</div>
+            <small class="text-muted">Active Schemes</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="sc-metric-tile d-flex align-items-center gap-3">
+          <div class="sc-icon-box" style="background:#e7f6ee;color:#0f6b3e;"><i class="bi bi-patch-check-fill"></i></div>
+          <div>
+            <div class="fs-4 fw-bold">{{ eligible_count }}</div>
+            <small class="text-muted">Top Eligible Matches</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="sc-metric-tile d-flex align-items-center gap-3">
+          <div class="sc-icon-box" style="background:#fff6e5;color:#8c5a00;"><i class="bi bi-person-vcard-fill"></i></div>
+          <div>
+            <div class="fs-4 fw-bold">{{ completion }}%</div>
+            <small class="text-muted">Profile Complete</small>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-lg-3">
+        <div class="sc-metric-tile d-flex align-items-center gap-3">
+          <div class="sc-icon-box"><i class="bi bi-database-check"></i></div>
+          <div>
+            <div class="fs-4 fw-bold">{{ saved_results_count }}</div>
+            <small class="text-muted">Saved DB Checks</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Left: Profile Overview -->
+      <div class="col-lg-4">
+        <div class="sc-card p-4 mb-4">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h5 class="fw-bold mb-0"><i class="bi bi-person-circle text-primary me-2"></i>Profile Overview</h5>
+            <span class="badge {% if completion == 100 %}badge-eligible{% else %}badge-potential{% endif %} rounded-pill">{{ completion }}%</span>
+          </div>
+          <div class="progress mb-3" style="height: 8px;">
+            <div class="progress-bar bg-primary" role="progressbar" style="width: {{ completion }}%;"></div>
+          </div>
+
+          <div class="small d-grid gap-2 mb-3">
+            <div class="d-flex justify-content-between py-2 border-bottom">
+              <span class="text-muted">Email</span>
+              <span class="fw-semibold text-end text-break ms-2">{{ student.email }}</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom">
+              <span class="text-muted">Education</span>
+              <span class="fw-semibold">{{ profile.education_level if profile and profile.education_level else 'Not set' }}</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom">
+              <span class="text-muted">Category</span>
+              <span class="fw-semibold">{{ profile.category if profile and profile.category else 'Not set' }}</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom">
+              <span class="text-muted">State</span>
+              <span class="fw-semibold">{{ profile.state if profile and profile.state else 'Not set' }}</span>
+            </div>
+            <div class="d-flex justify-content-between py-2 border-bottom">
+              <span class="text-muted">Family Income</span>
+              <span class="fw-semibold">
+                {% if profile and profile.annual_family_income is not none %}
+                  ₹{{ "{:,.0f}".format(profile.annual_family_income) }} / yr
+                {% else %}
+                  Not set
+                {% endif %}
+              </span>
+            </div>
+            <div class="d-flex justify-content-between py-2">
+              <span class="text-muted">Previous Marks</span>
+              <span class="fw-semibold">{% if profile and profile.previous_percentage is not none %}{{ profile.previous_percentage }}%{% else %}Not set{% endif %}</span>
+            </div>
+          </div>
+
+          <a href="{{ url_for('profile') }}" class="btn btn-sc-outline w-100 btn-sm">
+            <i class="bi bi-pencil-square me-1"></i>Update Profile
+          </a>
+        </div>
+
+        <div class="sc-card p-4 text-white border-0" style="background: linear-gradient(135deg,#073580,#1d74f5);">
+          <h5 class="fw-bold mb-2"><i class="bi bi-check2-square me-2"></i>Run Eligibility Check</h5>
+          <p class="small mb-3" style="color: rgba(255,255,255,0.88);">
+            Compare your details against every active scheme using our Python rule-based matching
+            engine and save results to your account.
+          </p>
+          <a href="{{ url_for('eligibility') }}" class="btn btn-light text-primary fw-bold btn-sm w-100">
+            Open Eligibility Checker <i class="bi bi-arrow-right ms-1"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Dynamic Recommendations & Available Schemes -->
+      <div class="col-lg-8">
+        <div class="sc-card p-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold mb-0"><i class="bi bi-stars text-primary me-2"></i>Personalized Recommendations</h5>
+              <small class="text-muted">Computed dynamically from your saved StudentProfile using the Python rule engine.</small>
+            </div>
+            {% if recommended_results %}
+              <a href="{{ url_for('results') }}" class="btn btn-sc-outline btn-sm">View Full Report</a>
+            {% endif %}
+          </div>
+
+          {% if recommended_results %}
+            <div class="d-grid gap-3">
+              {% for item in recommended_results %}
+              <div class="border rounded-3 p-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 bg-light bg-opacity-50">
+                <div>
+                  <div class="d-flex flex-wrap gap-2 mb-1">
+                    <span class="badge {% if item.status == 'Eligible' %}badge-eligible{% else %}badge-potential{% endif %} rounded-pill">
+                      {{ item.status }} • {{ item.match_score }}%
+                    </span>
+                    {% if item.scheme.is_demo_data %}
+                      <span class="badge badge-demo rounded-pill">Demo Data</span>
+                    {% endif %}
+                  </div>
+                  <h6 class="fw-bold mb-1">{{ item.scheme.scheme_name }}</h6>
+                  <p class="text-muted small mb-0">{{ item.remarks }}</p>
+                </div>
+                <a href="{{ url_for('scheme_details', scheme_id=item.scheme.id) }}" class="btn btn-sc-primary btn-sm text-nowrap">
+                  Details
+                </a>
+              </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="text-center py-4">
+              <div class="sc-icon-box mx-auto mb-2"><i class="bi bi-person-plus"></i></div>
+              <h6 class="fw-bold mb-1">Complete your profile to unlock recommendations</h6>
+              <p class="small text-muted mb-3">Add your state, category, education level, marks, and annual income.</p>
+              <a href="{{ url_for('profile') }}" class="btn btn-sc-primary btn-sm">Complete Profile</a>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="sc-card p-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0"><i class="bi bi-collection text-primary me-2"></i>Active Scholarships</h5>
+            <a href="{{ url_for('scholarships') }}" class="btn btn-sc-outline btn-sm">Browse All</a>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle small mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Scheme Name</th>
+                  <th>Type</th>
+                  <th>Deadline</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for scheme in available_schemes %}
+                <tr>
+                  <td>
+                    <div class="fw-semibold">{{ scheme.scheme_name }}</div>
+                    <div class="text-muted">{{ scheme.provider_name }}</div>
+                  </td>
+                  <td><span class="badge badge-type rounded-pill">{{ scheme.scheme_type }}</span></td>
+                  <td>{{ scheme.application_deadline }}</td>
+                  <td class="text-end">
+                    <a href="{{ url_for('scheme_details', scheme_id=scheme.id) }}" class="btn btn-sm btn-outline-primary rounded-2">View</a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

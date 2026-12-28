@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}{{ scheme.scheme_name }} – ScholarConnect{% endblock %}
+
+{% block content %}
+<section class="sc-page-banner">
+  <div class="container">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{{ url_for('index') }}" class="text-white-50">Home</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('scholarships') }}" class="text-white-50">Scholarships</a></li>
+        <li class="breadcrumb-item active text-white" aria-current="page">Scheme Details</li>
+      </ol>
+    </nav>
+    <div class="d-flex flex-wrap gap-2 mb-2">
+      <span class="badge bg-white text-primary fw-semibold rounded-pill px-3 py-1">{{ scheme.scheme_type }}</span>
+      {% if scheme.is_demo_data %}
+        <span class="badge bg-warning text-dark fw-semibold rounded-pill px-3 py-1">
+          <i class="bi bi-exclamation-circle me-1"></i>Demonstration Data
+        </span>
+      {% endif %}
+    </div>
+    <h1 class="fw-bold h2 mb-1">{{ scheme.scheme_name }}</h1>
+    <p class="mb-0"><i class="bi bi-building me-1"></i>{{ scheme.provider_name }} &nbsp;•&nbsp; Code: <code>{{ scheme.scheme_code }}</code></p>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-lg-8">
+        {% if user_match %}
+        <div class="alert {% if user_match.status == 'Eligible' %}alert-success{% elif user_match.status == 'Partially Eligible' %}alert-info{% else %}alert-secondary{% endif %} border-0 rounded-3 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+          <div class="small">
+            <strong><i class="bi bi-person-check-fill me-1"></i>Your Profile Match: {{ user_match.status }} ({{ user_match.match_score }}%)</strong><br />
+            {{ user_match.remarks }}
+          </div>
+          <a href="{{ url_for('eligibility') }}" class="btn btn-sm btn-outline-dark">Update Check</a>
+        </div>
+        {% endif %}
+
+        {% if scheme.is_demo_data %}
+        <div class="alert alert-warning border-0 rounded-3 shadow-sm small mb-4">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>
+          <strong>Note:</strong> This entry uses demonstration figures. Always verify current
+          rules, benefits, and deadlines on the official government website before applying.
+        </div>
+        {% endif %}
+
+        <div class="sc-card p-4 mb-4">
+          <h4 class="fw-bold h5 mb-3"><i class="bi bi-file-text-fill text-primary me-2"></i>Scheme Description</h4>
+          <p class="text-muted mb-2">{{ scheme.short_description }}</p>
+          {% if scheme.full_description %}
+            <p class="text-muted mb-0">{{ scheme.full_description }}</p>
+          {% endif %}
+        </div>
+
+        <div class="sc-card p-4 mb-4">
+          <h4 class="fw-bold h5 mb-3"><i class="bi bi-person-check-fill text-primary me-2"></i>Eligibility Criteria</h4>
+          <ul class="sc-check-list small">
+            {% for item in scheme.criteria_list() %}
+              <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span>{{ item }}</span></li>
+            {% endfor %}
+          </ul>
+          <div class="row g-3 mt-3 pt-3 border-top small">
+            <div class="col-sm-4">
+              <div class="text-muted">Eligible States</div>
+              <div class="fw-semibold">{{ scheme.eligible_states or 'All India' }}</div>
+            </div>
+            <div class="col-sm-4">
+              <div class="text-muted">Max Annual Income</div>
+              <div class="fw-semibold">{% if scheme.max_annual_income %}₹{{ "{:,.0f}".format(scheme.max_annual_income) }} / yr{% else %}Refer portal{% endif %}</div>
+            </div>
+            <div class="col-sm-4">
+              <div class="text-muted">Minimum Marks</div>
+              <div class="fw-semibold">{% if scheme.min_percentage %}{{ scheme.min_percentage }}%{% else %}Refer portal{% endif %}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sc-card p-4 mb-4">
+          <h4 class="fw-bold h5 mb-3"><i class="bi bi-award-fill text-primary me-2"></i>Financial &amp; Other Benefits</h4>
+          <div class="bg-light rounded-3 p-3 mb-2 fw-semibold text-primary">{{ scheme.benefits_summary }}</div>
+          {% if scheme.benefits_details %}<p class="small text-muted mb-0">{{ scheme.benefits_details }}</p>{% endif %}
+        </div>
+
+        <div class="sc-card p-4 mb-4">
+          <h4 class="fw-bold h5 mb-3"><i class="bi bi-folder-check text-primary me-2"></i>Required Documents</h4>
+          <div class="row g-2">
+            {% for doc in scheme.documents_list() %}
+              <div class="col-md-6">
+                <div class="border rounded-3 p-2 px-3 small bg-light bg-opacity-50 d-flex align-items-center gap-2 h-100">
+                  <i class="bi bi-file-earmark-check-fill text-success"></i>
+                  <span>{{ doc }}</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="sc-card p-4">
+          <h4 class="fw-bold h5 mb-3"><i class="bi bi-list-ol text-primary me-2"></i>Application Process</h4>
+          <ol class="sc-step-timeline small text-muted">
+            {% for step in scheme.steps_list() %}
+              <li>{{ step }}</li>
+            {% endfor %}
+          </ol>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="sc-card p-4 mb-4">
+          <h6 class="fw-bold mb-3">Quick Summary</h6>
+          <div class="small d-grid gap-3 mb-4">
+            <div>
+              <div class="text-muted"><i class="bi bi-calendar-event text-primary me-1"></i>Deadline</div>
+              <div class="fw-semibold">{{ scheme.application_deadline }}</div>
+            </div>
+            <div>
+              <div class="text-muted"><i class="bi bi-people text-primary me-1"></i>Categories</div>
+              <div class="fw-semibold">{{ scheme.eligible_categories or 'All Categories' }}</div>
+            </div>
+            <div>
+              <div class="text-muted"><i class="bi bi-mortarboard text-primary me-1"></i>Education Levels</div>
+              <div class="fw-semibold">{{ scheme.eligible_education_levels or 'Refer portal' }}</div>
+            </div>
+            <div>
+              <div class="text-muted"><i class="bi bi-gender-ambiguous text-primary me-1"></i>Gender</div>
+              <div class="fw-semibold">{{ scheme.eligible_gender or 'All' }}</div>
+            </div>
+          </div>
+
+          <a href="{{ scheme.official_url }}" target="_blank" rel="noopener" class="btn btn-sc-primary w-100 mb-2">
+            <i class="bi bi-box-arrow-up-right me-2"></i>Visit Official Portal
+          </a>
+          <a href="{{ url_for('eligibility') }}" class="btn btn-sc-outline w-100">
+            <i class="bi bi-check2-circle me-2"></i>Check Eligibility
+          </a>
+        </div>
+
+        <div class="sc-card p-4">
+          <h6 class="fw-bold mb-3">Other Schemes</h6>
+          <div class="d-grid gap-3">
+            {% for rel in related_schemes %}
+              <a href="{{ url_for('scheme_details', scheme_id=rel.id) }}" class="text-decoration-none text-dark border rounded-3 p-3 d-block bg-light bg-opacity-50">
+                <div class="small fw-bold mb-1">{{ rel.scheme_name }}</div>
+                <div class="small text-muted">{{ rel.scheme_type }} • {{ rel.eligible_states }}</div>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
