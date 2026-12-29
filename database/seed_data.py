@@ -6,7 +6,7 @@ Creates MySQL tables via SQLAlchemy and inserts:
   - 1 demo student account with a real hashed password
   - 1 demo admin account with a real hashed password
 
-DEMO ACCOUNTS (Change passwords before any public deployment):
+DEMO ACCOUNTS (local databases only; a hosted database gets ADMIN_EMAIL / ADMIN_PASSWORD):
   Student : student.demo@scholarconnect.edu.in  /  Student@123
   Admin   : admin@scholarconnect.edu.in         /  Admin@123
 
@@ -484,43 +484,68 @@ def build_scheme(data, scheme_id=None):
     return scheme
 
 
+def _add_account(account, password, is_demo):
+    """Add a user (and profile) unless the email exists. Returns a log line."""
+    from models import db, StudentProfile, User
+
+    if User.query.filter_by(email=account["email"]).first():
+        return f"Account already exists -> {account['email']}"
+    user = User(
+        full_name=account["full_name"],
+        email=account["email"],
+        role=account["role"],
+        is_demo_data=is_demo,
+    )
+    user.set_password(password)
+    if "profile" in account:
+        user.profile = StudentProfile(**account["profile"])
+    db.session.add(user)
+    return f"Created {account['role']} -> {account['email']}"
+
+
+def prepare_database(include_demo_accounts):
+    """
+    Create missing tables and seed schemes. Safe to run repeatedly. Needs an app context.
+
+    Demo accounts with published passwords are only for a local database. A hosted
+    database gets one administrator, from ADMIN_EMAIL and ADMIN_PASSWORD, if set.
+    """
+    from flask import current_app
+    from models import db, Scheme
+
+    db.create_all()
+    log = []
+    inserted = 0
+    for item in DEMO_SCHEMES:
+        if not Scheme.query.filter_by(scheme_code=item["scheme_code"]).first():
+            db.session.add(build_scheme(item))
+            inserted += 1
+    log.append(f"Inserted {inserted} new demo scheme(s).")
+
+    if include_demo_accounts:
+        for account in (DEMO_STUDENT, DEMO_ADMIN):
+            log.append(_add_account(account, account["password_plain"], is_demo=True)
+                       + f" / {account['password_plain']}")
+    elif current_app.config["ADMIN_PASSWORD"]:
+        admin = {**DEMO_ADMIN, "email": current_app.config["ADMIN_EMAIL"]}
+        log.append(_add_account(admin, current_app.config["ADMIN_PASSWORD"], is_demo=False))
+    else:
+        log.append("No administrator created: set ADMIN_EMAIL and ADMIN_PASSWORD.")
+
+    db.session.commit()
+    return log
+
+
 def seed_database():
-    """Create tables (if missing) and seed demo schemes, student and admin."""
+    """Command-line seeding: python database/seed_data.py"""
     from app import app
-    from models import db, Scheme, StudentProfile, User
+    from models import Scheme, StudentProfile, User
 
     with app.app_context():
-        print("Creating tables (if they do not exist)...")
-        db.create_all()
-
-        # 1. Seed demonstration schemes with their rules and documents
-        inserted_schemes = 0
-        for item in DEMO_SCHEMES:
-            if Scheme.query.filter_by(scheme_code=item["scheme_code"]).first():
-                continue
-            db.session.add(build_scheme(item))
-            inserted_schemes += 1
-
-        # 2. Seed demo accounts (with hashed passwords)
-        for account in (DEMO_STUDENT, DEMO_ADMIN):
-            if User.query.filter_by(email=account["email"]).first():
-                print(f"Account already exists -> {account['email']}")
-                continue
-            user = User(
-                full_name=account["full_name"],
-                email=account["email"],
-                role=account["role"],
-                is_demo_data=True,
-            )
-            user.set_password(account["password_plain"])
-            if "profile" in account:
-                user.profile = StudentProfile(**account["profile"])
-            db.session.add(user)
-            print(f"Created {account['role']} -> {account['email']} / {account['password_plain']}")
-
-        db.session.commit()
+        print(f"Database: {app.config['DB_HOST']} / {app.config['DB_NAME']}")
+        for line in prepare_database(include_demo_accounts=app.config["IS_LOCAL_DB"]):
+            print(line)
         print(
-            f"Done! Inserted {inserted_schemes} new demo scheme(s). "
             f"Totals -> Users: {User.query.count()}, Profiles: {StudentProfile.query.count()}, "
             f"Schemes: {Scheme.query.count()}"
         )

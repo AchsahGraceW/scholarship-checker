@@ -38,7 +38,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from config import Config
-from database.seed_data import DEMO_SCHEMES, build_scheme
+from database.seed_data import DEMO_SCHEMES, build_scheme, prepare_database
 from eligibility_engine import (
     CHOICES,
     FIELD_LABELS,
@@ -109,6 +109,24 @@ def preview_schemes():
     return [build_scheme(item, i) for i, item in enumerate(DEMO_SCHEMES, start=1)]
 
 
+_database_prepared = False
+
+
+def prepare_database_once():
+    """On the first successful connection, create missing tables and seed schemes."""
+    global _database_prepared
+    if _database_prepared or not app.config["AUTO_INIT_DB"]:
+        return
+    _database_prepared = True  # one attempt per server process
+    try:
+        for line in prepare_database(include_demo_accounts=app.config["IS_LOCAL_DB"]):
+            app.logger.info("Database setup: %s", line)
+    except SQLAlchemyError as exc:
+        # Another server instance may be seeding at the same moment; its data is used.
+        db.session.rollback()
+        app.logger.warning("Database setup skipped: %s", exc.__class__.__name__)
+
+
 def check_db_connection():
     """Return (is_connected: bool, message: str), cached once per request."""
     cached = getattr(g, "_db_check_cache", None)
@@ -116,11 +134,13 @@ def check_db_connection():
         return cached
     try:
         db.session.execute(text("SELECT 1"))
-        result = (True, "Connected to MySQL database.")
+        result = (True, "Connected to the database.")
     except SQLAlchemyError as exc:
         db.session.rollback()
-        result = (False, f"MySQL not connected ({exc.__class__.__name__}).")
+        result = (False, f"Database not connected ({exc.__class__.__name__}).")
     g._db_check_cache = result
+    if result[0]:
+        prepare_database_once()
     return result
 
 
@@ -211,10 +231,13 @@ def _profile_to_dict(profile):
 def inject_globals():
     """Inject DB connectivity status into all templates."""
     db_connected, db_message = check_db_connection()
+    dev = app.config["SHOW_DEV_NOTICES"]
     return {
         "db_connected": db_connected,
         "db_status_message": db_message,
         "choices": CHOICES,
+        "show_dev_notices": dev,
+        "show_demo_logins": dev and app.config["IS_LOCAL_DB"],
     }
 
 
@@ -303,11 +326,7 @@ def register():
 
         connected, _ = check_db_connection()
         if not connected:
-            flash(
-                "MySQL database is not connected. Please start MySQL, configure .env, "
-                "and run 'python database/seed_data.py' before registering.",
-                "warning",
-            )
+            flash("Registration is unavailable right now. Please try again later.", "warning")
             return render_template("register.html", form_data=request.form), 503
 
         try:
@@ -359,11 +378,7 @@ def login():
 
         connected, _ = check_db_connection()
         if not connected:
-            flash(
-                "MySQL database is not connected. Start MySQL and run 'python database/seed_data.py' "
-                "to sign in with student or admin accounts.",
-                "warning",
-            )
+            flash("Sign-in is unavailable right now. Please try again later.", "warning")
             return render_template("login.html", email=email), 503
 
         try:
@@ -828,15 +843,14 @@ def api_schemes():
 
 @app.route("/db-status")
 def db_status():
-    """Verify MySQL connectivity and report table counts."""
+    """Report database connectivity and table counts (connection details only in development)."""
     connected, message = check_db_connection()
+    where = (
+        {"database": app.config["DB_NAME"], "host": app.config["DB_HOST"]}
+        if app.config["SHOW_DEV_NOTICES"] else {}
+    )
     if not connected:
-        return jsonify({
-            "connected": False,
-            "database": app.config["DB_NAME"],
-            "host": app.config["DB_HOST"],
-            "message": message,
-        }), 503
+        return jsonify({"connected": False, **where, "message": message}), 503
 
     try:
         counts = {
@@ -846,19 +860,13 @@ def db_status():
             "rules": Rule.query.count(),
             "documents": Document.query.count(),
         }
-        return jsonify({
-            "connected": True,
-            "database": app.config["DB_NAME"],
-            "host": app.config["DB_HOST"],
-            "message": message,
-            "tables": counts,
-        }), 200
+        return jsonify({"connected": True, **where, "message": message, "tables": counts}), 200
     except SQLAlchemyError as exc:
         db.session.rollback()
         return jsonify({
             "connected": True,
-            "database": app.config["DB_NAME"],
-            "message": f"Connected to MySQL, but tables may not be created yet: {exc.__class__.__name__}",
+            **where,
+            "message": f"Connected, but tables may not be created yet: {exc.__class__.__name__}",
         }), 200
 
 

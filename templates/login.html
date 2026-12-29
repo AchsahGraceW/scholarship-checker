@@ -19,6 +19,7 @@
                   Access your personalized dashboard, update your student profile, save
                   eligibility checks, or manage schemes as an administrator.
                 </p>
+                {% if show_demo_logins %}
                 <div class="bg-white bg-opacity-10 border border-white border-opacity-25 rounded-3 p-3 small d-grid gap-2">
                   <div class="fw-bold"><i class="bi bi-key-fill me-1"></i>Seeded Demo Accounts</div>
                   <div>
@@ -30,6 +31,7 @@
                     <code>admin@scholarconnect.edu.in</code> / <code>Admin@123</code>
                   </div>
                 </div>
+                {% endif %}
               </div>
               <div class="mt-4 small" style="color: rgba(255,255,255,0.75);">
                 Passwords are stored as secure hashes using Werkzeug &amp; Flask-Login.

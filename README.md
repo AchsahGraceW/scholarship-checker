@@ -128,6 +128,8 @@ $env:DATABASE_URL = "sqlite:///scholarconnect.db"
 
 **Upgrading from an earlier version:** the table layout changed, so use a new, empty database.
 
+**Live site (Vercel + TiDB Cloud):** add the TiDB Cloud integration to the Vercel project, then set `SECRET_KEY`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` under *Settings → Environment Variables*. On its first connection the app creates the tables, the schemes and that administrator. Demo accounts are only created on a local database, and the database banner is hidden on Vercel.
+
 ---
 
 ## 6. Key URLs & Verification

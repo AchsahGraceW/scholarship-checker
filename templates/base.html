@@ -21,7 +21,8 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
 
-  <!-- Database Status Strip -->
+  {% if show_dev_notices %}
+  <!-- Database Status Strip (local development only) -->
   <div class="sc-status-strip {% if not db_connected %}offline{% endif %} py-1">
     <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
       <span>
@@ -37,6 +38,7 @@
       </a>
     </div>
   </div>
+  {% endif %}
 
   <!-- Navigation Bar -->
   <nav class="navbar navbar-expand-lg sc-navbar sticky-top">

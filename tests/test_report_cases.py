@@ -53,6 +53,7 @@ class ReportTestCases(unittest.TestCase):
 
     def setUp(self):
         app.config["TESTING"] = True
+        app.config["AUTO_INIT_DB"] = False  # only Scheme A, no seed schemes
         with app.app_context():
             db.drop_all()
             db.create_all()
