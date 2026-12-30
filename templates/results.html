@@ -7,11 +7,11 @@
     <div class="row align-items-center g-3">
       <div class="col-lg-8">
         <span class="badge bg-white bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">
-          <i class="bi bi-cpu-fill me-1"></i>Python Rule-Engine Evaluation
+          <i class="bi bi-cpu-fill me-1"></i>ML Hybrid Evaluation (32 Granular Features)
         </span>
-        <h1 class="fw-bold h2 mb-1">Your Eligibility Results</h1>
+        <h1 class="fw-bold h2 mb-1">Your ML Eligibility Results</h1>
         <p class="mb-0">
-          Matched against all active schemes with transparent criterion-by-criterion explanations.
+          Evaluated by our trained Scikit-Learn RandomForest model with minute criterion-by-criterion explanations.
           {% if saved_to_db %}
             <span class="badge bg-success ms-1">Saved to MySQL</span>
           {% endif %}
@@ -91,7 +91,14 @@
                 {{ item.status }}
               </span>
               <span class="badge badge-type rounded-pill px-3 py-1">{{ item.scheme.scheme_type }}</span>
-              {% if item.scheme.is_demo_data %}
+              {% if item.ml_confidence is defined and item.ml_confidence is not none %}
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 rounded-pill px-3 py-1">
+                  <i class="bi bi-cpu me-1"></i>ML Confidence: {{ item.ml_confidence }}%
+                </span>
+              {% endif %}
+              {% if item.scheme.is_web_result is defined and item.scheme.is_web_result %}
+                <span class="badge bg-info text-dark rounded-pill px-2 py-1"><i class="bi bi-globe2 me-1"></i>Live Web</span>
+              {% elif item.scheme.is_demo_data %}
                 <span class="badge badge-demo rounded-pill px-2 py-1">Demo Data</span>
               {% endif %}
             </div>
@@ -168,7 +175,7 @@
                   style="width: {{ item.match_score }}%;"
                 ></div>
               </div>
-              <small class="text-muted d-block mt-1" style="font-size:0.72rem;">Preliminary rule-based score</small>
+              <small class="text-muted d-block mt-1" style="font-size:0.72rem;">ML hybrid match score</small>
             </div>
 
             <a href="{{ url_for('scheme_details', scheme_id=item.scheme.id) }}" class="btn btn-sc-primary w-100">

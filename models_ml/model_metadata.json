@@ -1,0 +1,106 @@
+{
+  "model_type": "RandomForestClassifier (Scikit-Learn Pipeline + StandardScaler)",
+  "trained_at": "2026-12-30T06:16:10.927286+00:00",
+  "num_schemes": 30,
+  "total_samples": 3600,
+  "train_samples": 2880,
+  "test_samples": 720,
+  "num_features": 32,
+  "feature_names": [
+    "income_ratio",
+    "income_within_limit",
+    "income_missing",
+    "marks_margin",
+    "marks_within_limit",
+    "marks_missing",
+    "state_match",
+    "state_missing",
+    "category_match",
+    "category_missing",
+    "sub_caste_match",
+    "education_match",
+    "education_missing",
+    "gender_match",
+    "gender_missing",
+    "age_in_range",
+    "rural_match",
+    "first_grad_match",
+    "hosteller_match",
+    "govt_quota_match",
+    "institution_type_match",
+    "attendance_margin",
+    "backlog_ok",
+    "disability_match",
+    "religion_match",
+    "special_ward_match",
+    "no_double_benefit_ok",
+    "stream_match",
+    "hard_failures_count",
+    "missing_fields_count",
+    "passed_fields_count",
+    "profile_completeness"
+  ],
+  "classes": [
+    "Eligible",
+    "Not Eligible",
+    "Partially Eligible"
+  ],
+  "metrics": {
+    "accuracy": 1.0,
+    "cv_accuracy": 0.9969,
+    "precision_weighted": 1.0,
+    "recall_weighted": 1.0,
+    "f1_weighted": 1.0
+  },
+  "top_features": [
+    {
+      "feature": "hard_failures_count",
+      "importance": 0.3021
+    },
+    {
+      "feature": "marks_margin",
+      "importance": 0.1214
+    },
+    {
+      "feature": "income_ratio",
+      "importance": 0.1056
+    },
+    {
+      "feature": "marks_within_limit",
+      "importance": 0.1048
+    },
+    {
+      "feature": "income_within_limit",
+      "importance": 0.0838
+    },
+    {
+      "feature": "profile_completeness",
+      "importance": 0.0631
+    },
+    {
+      "feature": "passed_fields_count",
+      "importance": 0.0545
+    },
+    {
+      "feature": "missing_fields_count",
+      "importance": 0.0521
+    },
+    {
+      "feature": "category_match",
+      "importance": 0.0324
+    },
+    {
+      "feature": "attendance_margin",
+      "importance": 0.0225
+    },
+    {
+      "feature": "marks_missing",
+      "importance": 0.0185
+    },
+    {
+      "feature": "state_match",
+      "importance": 0.0169
+    }
+  ],
+  "classification_report": "                    precision    recall  f1-score   support\n\n          Eligible       1.00      1.00      1.00       402\n      Not Eligible       1.00      1.00      1.00       150\nPartially Eligible       1.00      1.00      1.00       168\n\n          accuracy                           1.00       720\n         macro avg       1.00      1.00      1.00       720\n      weighted avg       1.00      1.00      1.00       720\n"
+}

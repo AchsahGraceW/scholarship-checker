@@ -67,13 +67,22 @@ def _to_bool(value):
     return str(value).strip().lower() in {"true", "1", "yes", "on"}
 
 
-def evaluate_scheme(student_data, scheme):
+def evaluate_scheme(student_data, scheme, use_ml=True):
     """
     Evaluate a single student profile dict against a single scheme object/dict.
 
-    Returns a dictionary containing status, match_score, passed_criteria,
-    failed_criteria, missing_info, and remarks.
+    Uses the trained Scikit-Learn ML model + granular criteria extractor by
+    default (`use_ml=True`), with deterministic rule-based fallback.
     """
+    if use_ml:
+        from ml_engine import predict_scheme_ml
+        return predict_scheme_ml(student_data, scheme)
+
+    return _evaluate_scheme_rules_only(student_data, scheme)
+
+
+def _evaluate_scheme_rules_only(student_data, scheme):
+    """Pure rule-based fallback evaluator."""
     passed = []
     failed = []
     missing = []

@@ -38,8 +38,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from config import Config
-from database.seed_data import DEMO_SCHEMES
+from database.seed_data import ALL_SCHEMES, DEMO_SCHEMES
 from eligibility_engine import evaluate_all_schemes, evaluate_scheme, summarize_results
+from internet_scholarships import fetch_and_parse_scholarship_url, search_internet_scholarships
+from ml_engine import get_model_metadata, train_ml_model
 from models import db, EligibilityResult, Scheme, StudentProfile, User
 
 app = Flask(__name__)
@@ -88,6 +90,18 @@ class DemoSchemePreview:
 
     def criteria_list(self):
         return [item.strip() for item in (self.eligibility_criteria or "").splitlines() if item.strip()]
+
+    def get_granular_rules(self):
+        import json
+        raw = getattr(self, "granular_rules", None)
+        if isinstance(raw, dict):
+            return raw
+        if isinstance(raw, str) and raw.strip():
+            try:
+                return json.loads(raw)
+            except (ValueError, TypeError):
+                return {}
+        return {}
 
 
 def is_safe_next_url(target):
@@ -142,9 +156,9 @@ def load_schemes(active_only=True):
         except SQLAlchemyError as exc:
             db.session.rollback()
             message = f"MySQL tables unavailable ({exc.__class__.__name__}). Run 'python database/seed_data.py'."
-            return [DemoSchemePreview(i + 1, item) for i, item in enumerate(DEMO_SCHEMES)], False, message
+            return [DemoSchemePreview(i + 1, item) for i, item in enumerate(ALL_SCHEMES)], False, message
 
-    return [DemoSchemePreview(i + 1, item) for i, item in enumerate(DEMO_SCHEMES)], False, message
+    return [DemoSchemePreview(i + 1, item) for i, item in enumerate(ALL_SCHEMES)], False, message
 
 
 def parse_optional_float(value):
@@ -178,13 +192,14 @@ def parse_optional_date(value):
 
 
 def _profile_to_dict(profile):
-    """Convert StudentProfile ORM object to plain dict for the eligibility engine."""
+    """Convert StudentProfile ORM object to plain dict for the ML eligibility engine."""
     if not profile:
         return {}
-    return {
+    data = {
         "age": profile.age,
         "gender": profile.gender,
         "category": profile.category,
+        "disability_status": bool(profile.disability_status),
         "state": profile.state,
         "area_type": profile.area_type,
         "education_level": profile.education_level,
@@ -193,6 +208,9 @@ def _profile_to_dict(profile):
         "annual_family_income": float(profile.annual_family_income) if profile.annual_family_income is not None else None,
         "first_graduate": bool(profile.first_graduate),
     }
+    if hasattr(profile, "get_extra"):
+        data.update(profile.get_extra())
+    return data
 
 
 @app.context_processor
@@ -222,16 +240,77 @@ def index():
 
 @app.route("/scholarships")
 def scholarships():
-    """Scholarship Listing Page with real-time search & filtering."""
+    """Scholarship Listing Page with real-time search, filtering & live internet search."""
     schemes, _, data_notice = load_schemes(active_only=True)
+    web_query = request.args.get("web_q", "").strip()
+    search_web = request.args.get("search_web") == "1" or bool(web_query)
+    web_results = []
+    web_status = None
+
+    if search_web and web_query:
+        web_results, web_status = search_internet_scholarships(query=web_query, max_results=10)
+
     scheme_types = sorted({s.scheme_type for s in schemes})
     states = sorted({s.eligible_states for s in schemes if s.eligible_states})
     return render_template(
         "scholarships.html",
         schemes=schemes,
+        web_results=web_results,
+        web_query=web_query,
+        web_status=web_status,
         scheme_types=scheme_types,
         states=states,
         data_notice=data_notice,
+    )
+
+
+@app.route("/discover", methods=["GET", "POST"])
+def discover_online():
+    """Search the entire internet for scholarships or parse a direct scholarship URL."""
+    query = request.values.get("q", "").strip()
+    state = request.values.get("state", "").strip()
+    category = request.values.get("category", "").strip()
+    education_level = request.values.get("education_level", "").strip()
+    direct_url = request.values.get("direct_url", "").strip()
+
+    results = []
+    status_info = None
+
+    if direct_url:
+        parsed_scheme, err = fetch_and_parse_scholarship_url(direct_url)
+        if parsed_scheme:
+            results = [parsed_scheme]
+            status_info = {"ok": True, "count": 1, "message": f"Parsed scholarship details from {direct_url}"}
+        else:
+            status_info = {"ok": False, "count": 0, "message": f"Could not fetch URL: {err}"}
+    elif query or state or category or education_level:
+        results, status_info = search_internet_scholarships(
+            query=query,
+            state=state,
+            category=category,
+            education_level=education_level,
+            max_results=12,
+        )
+
+    # Evaluate discovered schemes immediately if user is logged in or has last session input
+    student_data = session.get("last_eligibility_input")
+    if not student_data and current_user.is_authenticated and current_user.profile:
+        student_data = _profile_to_dict(current_user.profile)
+
+    evaluated_web = []
+    if results and student_data:
+        evaluated_web = evaluate_all_schemes(student_data, results)
+
+    return render_template(
+        "discover.html",
+        query=query,
+        state=state,
+        category=category,
+        education_level=education_level,
+        direct_url=direct_url,
+        results=results,
+        evaluated_web=evaluated_web,
+        status_info=status_info,
     )
 
 
@@ -516,7 +595,7 @@ def profile():
 
 @app.route("/eligibility", methods=["GET", "POST"])
 def eligibility():
-    """Eligibility Checker Form (pre-fills from logged-in student profile)."""
+    """ML-Powered Granular Eligibility Checker Form (pre-fills from logged-in profile)."""
     if request.method == "POST":
         student_data = {
             "name": request.form.get("student_name", "").strip(),
@@ -528,9 +607,23 @@ def eligibility():
             "annual_income": request.form.get("annual_income", "").strip(),
             "occupation": request.form.get("occupation", "").strip(),
             "category": request.form.get("category", "").strip(),
+            "sub_caste": request.form.get("sub_caste", "").strip(),
+            "minority_religion": request.form.get("minority_religion", "").strip(),
             "state": request.form.get("state", "").strip(),
             "area_type": request.form.get("area_type", "").strip(),
+            "hostel_status": request.form.get("hostel_status", "").strip(),
+            "institution_type": request.form.get("institution_type", "").strip(),
+            "admission_quota": request.form.get("admission_quota", "").strip(),
+            "attendance_percentage": request.form.get("attendance_percentage", "").strip(),
+            "domicile_years": request.form.get("domicile_years", "").strip(),
+            "disability_status": bool(request.form.get("disability_status")),
+            "disability_percentage": request.form.get("disability_percentage", "").strip(),
+            "special_ward": request.form.get("special_ward", "").strip(),
             "first_graduate": bool(request.form.get("first_graduate")),
+            "has_backlogs": bool(request.form.get("has_backlogs")),
+            "receiving_other_scholarship": bool(request.form.get("receiving_other_scholarship")),
+            "aadhaar_bank_seeded": bool(request.form.get("aadhaar_bank_seeded")),
+            "bpl_card": bool(request.form.get("bpl_card")),
         }
 
         # Basic server-side sanity checks
@@ -544,19 +637,35 @@ def eligibility():
             return render_template("eligibility.html", prefill=student_data), 400
 
         schemes, db_online, _ = load_schemes(active_only=True)
+        include_web = bool(request.form.get("include_web"))
+        web_query = request.form.get("web_query", "").strip()
+        web_count = 0
+        if include_web:
+            web_schemes, _ = search_internet_scholarships(
+                query=web_query or "India scholarship",
+                state=student_data["state"],
+                category=student_data["sub_caste"] or student_data["category"],
+                education_level=student_data["education_level"],
+                max_results=6,
+            )
+            web_count = len(web_schemes)
+            schemes = list(schemes) + web_schemes
+
         evaluated = evaluate_all_schemes(student_data, schemes)
         summary_counts = summarize_results(evaluated)
 
         # Save inputs in session so /results can be refreshed safely
         session["last_eligibility_input"] = student_data
 
-        # Persist results to MySQL when user is logged in and DB is reachable
+        # Persist results for local DB schemes when user is logged in and DB is reachable
         saved_to_db = False
         if current_user.is_authenticated and db_online:
             try:
                 EligibilityResult.query.filter_by(user_id=current_user.id).delete()
                 prof_id = current_user.profile.id if current_user.profile else None
                 for res in evaluated:
+                    if getattr(res["scheme"], "is_web_result", False):
+                        continue
                     db.session.add(
                         EligibilityResult(
                             user_id=current_user.id,
@@ -564,6 +673,8 @@ def eligibility():
                             scheme_id=res["scheme"].id,
                             eligibility_status=res["status"],
                             match_score=res["match_score"],
+                            ml_confidence=res.get("ml_confidence"),
+                            evaluation_mode=res.get("evaluation_mode", "ml_hybrid"),
                             remarks=res["remarks"],
                             is_sample_result=False,
                         )
@@ -573,16 +684,17 @@ def eligibility():
             except SQLAlchemyError:
                 db.session.rollback()
 
+        web_note = f" + {web_count} live internet scheme(s)" if web_count else ""
         if saved_to_db:
             flash(
-                f"Eligibility check complete! {summary_counts['eligible']} scheme(s) matched "
+                f"ML evaluation complete{web_note}! {summary_counts['eligible']} scheme(s) matched "
                 "and results were saved to your MySQL account.",
                 "success",
             )
         else:
             flash(
-                f"Eligibility check complete! Found {summary_counts['eligible']} Eligible and "
-                f"{summary_counts['partial']} Partially Eligible scheme(s) using the Python rule engine.",
+                f"ML evaluation complete{web_note}! Found {summary_counts['eligible']} Eligible and "
+                f"{summary_counts['partial']} Partially Eligible scheme(s).",
                 "info",
             )
 
@@ -670,7 +782,73 @@ def admin_dashboard():
         schemes=schemes,
         students=students,
         stats=stats,
+        ml_meta=get_model_metadata(),
     )
+
+
+@app.route("/admin/ml/retrain", methods=["POST"])
+@admin_required
+def admin_retrain_ml():
+    """Retrain the Scikit-Learn ML eligibility model on all active schemes."""
+    schemes, _, _ = load_schemes(active_only=True)
+    if not schemes:
+        schemes = ALL_SCHEMES
+    meta = train_ml_model(schemes=schemes, samples_per_scheme=120)
+    flash(
+        f"ML model retrained on {meta['num_schemes']} scheme(s) ({meta['total_samples']} samples) — "
+        f"Accuracy: {meta['metrics']['accuracy']*100:.1f}%, CV: {meta['metrics']['cv_accuracy']*100:.1f}%.",
+        "success",
+    )
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/schemes/import-web", methods=["POST"])
+@admin_required
+def admin_import_web_scheme():
+    """Import a live internet-discovered scholarship into MySQL."""
+    code = request.form.get("scheme_code", "").strip().upper()
+    name = request.form.get("scheme_name", "").strip()
+    url = request.form.get("official_url", "").strip()
+    if not code or not name or not url:
+        flash("Missing required fields for web scheme import.", "danger")
+        return redirect(url_for("discover_online"))
+
+    try:
+        if Scheme.query.filter_by(scheme_code=code).first():
+            flash(f"Scheme '{name}' is already saved in the catalog.", "info")
+            return redirect(url_for("admin_dashboard"))
+
+        scheme = Scheme(
+            scheme_code=code,
+            scheme_name=name,
+            provider_name=request.form.get("provider_name", "Online Portal").strip(),
+            scheme_type=request.form.get("scheme_type", "Online / Private Scholarship").strip(),
+            short_description=request.form.get("short_description", name).strip(),
+            benefits_summary=request.form.get("benefits_summary", "See official portal").strip(),
+            eligibility_summary=request.form.get("eligibility_summary", "Check official portal").strip(),
+            eligibility_criteria=request.form.get("eligibility_criteria", "").strip() or None,
+            max_annual_income=parse_optional_float(request.form.get("max_annual_income")),
+            min_percentage=parse_optional_float(request.form.get("min_percentage")),
+            eligible_categories=request.form.get("eligible_categories", "General, OBC, SC, ST, EWS, Minority").strip(),
+            eligible_states=request.form.get("eligible_states", "All India").strip(),
+            eligible_education_levels=request.form.get("eligible_education_levels", "Undergraduate, Postgraduate").strip(),
+            eligible_gender=request.form.get("eligible_gender", "All").strip(),
+            granular_rules=request.form.get("granular_rules", "{}").strip(),
+            source_portal=request.form.get("source_portal", "Web Discovery").strip(),
+            required_documents="Aadhaar Card\nMarks Card\nIncome & Caste Certificate",
+            application_process=f"Apply on {url}",
+            application_deadline="Check Official Portal",
+            official_url=url,
+            is_demo_data=False,
+            status="active",
+        )
+        db.session.add(scheme)
+        db.session.commit()
+        flash(f"Imported '{name}' into MySQL! Click 'Retrain ML Model' to include it in ML training.", "success")
+    except SQLAlchemyError as exc:
+        db.session.rollback()
+        flash(f"Could not import scheme ({exc.__class__.__name__}).", "danger")
+    return redirect(url_for("admin_dashboard"))
 
 
 def _populate_scheme_from_form(scheme, form):
@@ -876,6 +1054,42 @@ def db_status():
             "database": app.config["DB_NAME"],
             "message": f"Connected to MySQL, but tables may not be created yet: {exc.__class__.__name__}",
         }), 200
+
+
+@app.route("/api/ml-status")
+def api_ml_status():
+    """Return trained ML model metadata, accuracy, and top feature importances."""
+    return jsonify(get_model_metadata())
+
+
+@app.route("/api/discover")
+def api_discover():
+    """Live internet scholarship discovery JSON endpoint."""
+    q = request.args.get("q", "India scholarship").strip()
+    state = request.args.get("state", "").strip()
+    category = request.args.get("category", "").strip()
+    education_level = request.args.get("education_level", "").strip()
+    results, status_info = search_internet_scholarships(
+        query=q, state=state, category=category, education_level=education_level, max_results=10
+    )
+    return jsonify({
+        "status": status_info,
+        "schemes": [
+            {
+                "scheme_code": s.scheme_code,
+                "scheme_name": s.scheme_name,
+                "provider_name": s.provider_name,
+                "scheme_type": s.scheme_type,
+                "eligible_states": s.eligible_states,
+                "eligible_categories": s.eligible_categories,
+                "max_annual_income": s.max_annual_income,
+                "min_percentage": s.min_percentage,
+                "official_url": s.official_url,
+                "short_description": s.short_description,
+            }
+            for s in results
+        ],
+    })
 
 
 @app.route("/health")

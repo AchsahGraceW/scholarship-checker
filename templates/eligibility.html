@@ -5,12 +5,12 @@
 <section class="sc-page-banner">
   <div class="container">
     <span class="badge bg-white bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">
-      <i class="bi bi-ui-checks-grid me-1"></i>Rule-Based Eligibility Checker
+      <i class="bi bi-cpu-fill me-1"></i>ML-Powered Granular Eligibility Checker
     </span>
     <h1 class="fw-bold h2 mb-1">Check Your Scholarship Eligibility</h1>
     <p class="mb-0">
-      Our Python rule-based engine evaluates your details against every active scheme and
-      explains exactly which criteria you pass or miss.
+      Our trained Scikit-Learn ML model evaluates 32 granular features — including Karnataka SSP
+      sub-caste slabs, CET/Govt quota, attendance, hostel status, disability %, and live internet schemes.
     </p>
   </div>
 </section>
@@ -155,9 +155,122 @@
               </div>
             </div>
 
+            <hr class="my-4" />
+
+            <!-- Section 4: Minute / Granular Criteria (SSP, Vidyasiri, NSP, AICTE) -->
+            <h5 class="fw-bold text-primary mb-1">
+              <i class="bi bi-sliders2 me-2"></i>Minute Eligibility Details (SSP, NSP &amp; Welfare)
+            </h5>
+            <p class="small text-muted mb-3">
+              Provide granular details for exact SSP sub-caste income slabs (Cat-1 vs 2A/3A/3B),
+              Vidyasiri hostel support, AICTE Saksham/Swanath, and attendance verification.
+            </p>
+            <div class="row g-3 mb-4">
+              <div class="col-md-4">
+                <label for="sub_caste" class="form-label">Sub-Caste / OBC Slab</label>
+                <select class="form-select" id="sub_caste" name="sub_caste">
+                  <option value="">Same as Category / N/A</option>
+                  {% for sc in ['Cat-1', '2A', '2B', '3A', '3B', 'SC', 'ST', 'General', 'EWS', 'Minority'] %}
+                    <option value="{{ sc }}" {% if prefill and prefill.get('sub_caste') == sc %}selected{% endif %}>{{ sc }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="minority_religion" class="form-label">Minority Religion (if applicable)</label>
+                <select class="form-select" id="minority_religion" name="minority_religion">
+                  <option value="None">Not Applicable</option>
+                  {% for rel in ['Muslim', 'Christian', 'Sikh', 'Buddhist', 'Jain', 'Parsi'] %}
+                    <option value="{{ rel }}" {% if prefill and prefill.get('minority_religion') == rel %}selected{% endif %}>{{ rel }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="hostel_status" class="form-label">Accommodation Status</label>
+                <select class="form-select" id="hostel_status" name="hostel_status">
+                  <option value="">Select</option>
+                  {% for hs in ['Day Scholar', 'Hosteller (Private/PG)', 'Hosteller (College/Govt Hostel)'] %}
+                    <option value="{{ hs }}" {% if prefill and prefill.get('hostel_status') == hs %}selected{% endif %}>{{ hs }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="admission_quota" class="form-label">Admission Quota</label>
+                <select class="form-select" id="admission_quota" name="admission_quota">
+                  <option value="">Select</option>
+                  {% for aq in ['Government / CET Quota', 'Merit / General Quota', 'Management / NRI Quota'] %}
+                    <option value="{{ aq }}" {% if prefill and prefill.get('admission_quota') == aq %}selected{% endif %}>{{ aq }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="institution_type" class="form-label">Institution Type</label>
+                <select class="form-select" id="institution_type" name="institution_type">
+                  <option value="">Select</option>
+                  {% for it in ['Government', 'Aided', 'Private/Unaided'] %}
+                    <option value="{{ it }}" {% if prefill and prefill.get('institution_type') == it %}selected{% endif %}>{{ it }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="special_ward" class="form-label">Special Parent / Ward Status</label>
+                <select class="form-select" id="special_ward" name="special_ward">
+                  <option value="None">None</option>
+                  {% for sw in ['Farmer Child', 'Construction / Labour Worker Ward', 'Armed Forces Martyr Ward', 'Orphan'] %}
+                    <option value="{{ sw }}" {% if prefill and prefill.get('special_ward') == sw %}selected{% endif %}>{{ sw }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="attendance_percentage" class="form-label">Attendance (%)</label>
+                <input type="number" step="0.1" min="0" max="100" class="form-control" id="attendance_percentage" name="attendance_percentage" value="{{ prefill.get('attendance_percentage', '') if prefill else '' }}" placeholder="e.g., 85" />
+              </div>
+              <div class="col-md-4">
+                <label for="domicile_years" class="form-label">State Domicile (Years)</label>
+                <input type="number" min="0" max="60" class="form-control" id="domicile_years" name="domicile_years" value="{{ prefill.get('domicile_years', '') if prefill else '' }}" placeholder="e.g., 10" />
+              </div>
+              <div class="col-md-4">
+                <label for="disability_percentage" class="form-label">Disability % (if applicable)</label>
+                <input type="number" step="1" min="0" max="100" class="form-control" id="disability_percentage" name="disability_percentage" value="{{ prefill.get('disability_percentage', '') if prefill else '' }}" placeholder="e.g., 45" />
+              </div>
+              <div class="col-md-6">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" role="switch" id="disability_status" name="disability_status" {% if prefill and prefill.get('disability_status') %}checked{% endif %} />
+                  <label class="form-check-label small" for="disability_status">Person with Benchmark Disability (PwD)</label>
+                </div>
+                <div class="form-check form-switch mt-1">
+                  <input class="form-check-input" type="checkbox" role="switch" id="bpl_card" name="bpl_card" {% if prefill and prefill.get('bpl_card') %}checked{% endif %} />
+                  <label class="form-check-label small" for="bpl_card">Family holds BPL / Antyodaya Ration Card</label>
+                </div>
+                <div class="form-check form-switch mt-1">
+                  <input class="form-check-input" type="checkbox" role="switch" id="aadhaar_bank_seeded" name="aadhaar_bank_seeded" {% if not prefill or prefill.get('aadhaar_bank_seeded', True) %}checked{% endif %} />
+                  <label class="form-check-label small" for="aadhaar_bank_seeded">Bank account is Aadhaar-seeded (NPCI DBT)</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" role="switch" id="has_backlogs" name="has_backlogs" {% if prefill and prefill.get('has_backlogs') %}checked{% endif %} />
+                  <label class="form-check-label small" for="has_backlogs">Currently have active backlogs / failed subjects</label>
+                </div>
+                <div class="form-check form-switch mt-1">
+                  <input class="form-check-input" type="checkbox" role="switch" id="receiving_other_scholarship" name="receiving_other_scholarship" {% if prefill and prefill.get('receiving_other_scholarship') %}checked{% endif %} />
+                  <label class="form-check-label small" for="receiving_other_scholarship">Already receiving another government scholarship</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-light rounded-3 p-3 mb-4 border">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" role="switch" id="include_web" name="include_web" />
+                <label class="form-check-label fw-semibold small" for="include_web">
+                  <i class="bi bi-globe2 text-primary me-1"></i>Also search &amp; evaluate live scholarships from across the Internet
+                </label>
+              </div>
+              <input type="text" class="form-control form-control-sm" name="web_query" placeholder="Optional internet search keywords (e.g., Karnataka SSP engineering scholarship)" />
+            </div>
+
             <div class="d-flex flex-wrap gap-3">
               <button type="submit" class="btn btn-sc-primary px-4 py-2">
-                <i class="bi bi-cpu me-2"></i>Run Eligibility Check
+                <i class="bi bi-cpu me-2"></i>Run ML Eligibility Check
               </button>
               <button type="reset" class="btn btn-sc-outline px-4">Reset Form</button>
             </div>
@@ -168,13 +281,13 @@
       <!-- Sidebar Info -->
       <div class="col-lg-4">
         <div class="sc-card p-4 mb-4">
-          <h6 class="fw-bold mb-3"><i class="bi bi-sliders text-primary me-2"></i>How Matching Works</h6>
+          <h6 class="fw-bold mb-3"><i class="bi bi-cpu text-primary me-2"></i>How the ML Engine Works</h6>
           <ul class="sc-check-list small text-muted">
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Income (25%)</strong> — compared to scheme maximum income limit.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>State (20%)</strong> — checks All India vs domicile state rules.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Marks (20%)</strong> — checked against minimum percentage cutoff.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Education Level (15%)</strong> — Pre-Matric, PUC, Diploma, UG, PG, PhD.</span></li>
-            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Category &amp; Gender (20%)</strong> — plus optional rural / first-graduate rules.</span></li>
+            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>32 Granular Features</strong> — trained via Scikit-Learn RandomForest on every minute condition.</span></li>
+            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>SSP Sub-Caste Slabs</strong> — differentiates Cat-1 (₹2.5L) vs 2A/2B/3A/3B (₹1.0L) &amp; CET quota.</span></li>
+            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Attendance &amp; Hostel</strong> — checks 75% attendance &amp; Vidyasiri non-local hosteller rules.</span></li>
+            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Special Wards &amp; PwD</strong> — Farmer child, Labour card, Orphan/Martyr, ≥40% disability.</span></li>
+            <li><i class="bi bi-check-circle-fill text-primary mt-1"></i><span><strong>Live Internet Discovery</strong> — parses &amp; scores scholarships fetched from the web.</span></li>
           </ul>
         </div>
 

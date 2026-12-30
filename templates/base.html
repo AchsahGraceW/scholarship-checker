@@ -64,6 +64,11 @@
             <a class="nav-link {% if request.endpoint in ['scholarships', 'scheme_details'] %}active{% endif %}" href="{{ url_for('scholarships') }}">Scholarships</a>
           </li>
           <li class="nav-item">
+            <a class="nav-link {% if request.endpoint == 'discover_online' %}active{% endif %}" href="{{ url_for('discover_online') }}">
+              <i class="bi bi-globe2 me-1"></i>Discover Online
+            </a>
+          </li>
+          <li class="nav-item">
             <a class="nav-link {% if request.endpoint in ['eligibility', 'results'] %}active{% endif %}" href="{{ url_for('eligibility') }}">Check Eligibility</a>
           </li>
           {% if current_user.is_authenticated %}
@@ -140,7 +145,7 @@
           </div>
           <p class="small mb-3">
             A centralized college community project helping students discover suitable central and
-            state scholarships with rule-based eligibility checks, document checklists, and official
+            state scholarships with ML-powered granular eligibility checks, live internet discovery, and official
             government portal links.
           </p>
           <span class="badge bg-primary bg-opacity-25 border border-light border-opacity-25 text-white fw-normal">

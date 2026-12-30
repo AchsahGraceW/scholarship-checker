@@ -9,6 +9,7 @@ Tables:
 """
 
 from datetime import datetime, timezone
+import json
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -110,6 +111,7 @@ class StudentProfile(db.Model):
     annual_family_income = db.Column(db.Numeric(12, 2), nullable=True)
     parent_occupation = db.Column(db.String(80), nullable=True)
     first_graduate = db.Column(db.Boolean, nullable=False, default=False)
+    extra_attributes = db.Column(db.Text, nullable=True)  # JSON for granular criteria
 
     is_demo_data = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
@@ -140,6 +142,20 @@ class StudentProfile(db.Model):
         ]
         filled = sum(1 for value in fields if value is not None and str(value).strip() != "")
         return round((filled / len(fields)) * 100)
+
+    def get_extra(self):
+        """Parse granular extra_attributes JSON safely."""
+        if not self.extra_attributes:
+            return {}
+        try:
+            data = json.loads(self.extra_attributes)
+            return data if isinstance(data, dict) else {}
+        except (ValueError, TypeError):
+            return {}
+
+    def set_extra(self, data):
+        """Serialize granular extra_attributes dict to JSON."""
+        self.extra_attributes = json.dumps(data or {}, ensure_ascii=False)
 
     def __repr__(self):
         return f"<StudentProfile user_id={self.user_id} state={self.state}>"
@@ -172,6 +188,8 @@ class Scheme(db.Model):
     eligible_gender = db.Column(db.String(40), nullable=False, default="All")
     requires_rural = db.Column(db.Boolean, nullable=False, default=False)
     requires_first_graduate = db.Column(db.Boolean, nullable=False, default=False)
+    granular_rules = db.Column(db.Text, nullable=True)  # JSON for minute ML & rule criteria
+    source_portal = db.Column(db.String(100), nullable=True, default="ScholarConnect Curated")
 
     required_documents = db.Column(db.Text, nullable=False)
     application_process = db.Column(db.Text, nullable=False)
@@ -202,6 +220,16 @@ class Scheme(db.Model):
     def criteria_list(self):
         return [item.strip() for item in (self.eligibility_criteria or "").splitlines() if item.strip()]
 
+    def get_granular_rules(self):
+        """Parse granular_rules JSON safely."""
+        if not self.granular_rules:
+            return {}
+        try:
+            data = json.loads(self.granular_rules)
+            return data if isinstance(data, dict) else {}
+        except (ValueError, TypeError):
+            return {}
+
     def __repr__(self):
         return f"<Scheme {self.scheme_code}: {self.scheme_name}>"
 
@@ -229,6 +257,8 @@ class EligibilityResult(db.Model):
     )
     eligibility_status = db.Column(db.String(40), nullable=False, default="Eligible")
     match_score = db.Column(db.Integer, nullable=True)  # 0 to 100
+    ml_confidence = db.Column(db.Float, nullable=True)  # ML probability 0.0 to 1.0
+    evaluation_mode = db.Column(db.String(40), nullable=False, default="ml_hybrid")
     remarks = db.Column(db.Text, nullable=True)
     is_sample_result = db.Column(db.Boolean, nullable=False, default=False)
     checked_at = db.Column(db.DateTime, nullable=False, default=utc_now)

@@ -51,6 +51,54 @@
       </div>
     </div>
 
+    <!-- ML Model Status & Retraining Card -->
+    {% if ml_meta %}
+    <div class="sc-card p-4 mb-4 border-primary border-opacity-25">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        <div>
+          <h5 class="fw-bold mb-1"><i class="bi bi-cpu-fill text-primary me-2"></i>ML Eligibility Model</h5>
+          <small class="text-muted">
+            {{ ml_meta.model_type }} • {{ ml_meta.num_features }} granular features •
+            {{ ml_meta.total_samples }} training samples across {{ ml_meta.num_schemes }} schemes
+          </small>
+        </div>
+        <form method="POST" action="{{ url_for('admin_retrain_ml') }}">
+          <button type="submit" class="btn btn-sc-primary btn-sm">
+            <i class="bi bi-arrow-repeat me-1"></i>Retrain ML Model
+          </button>
+        </form>
+      </div>
+      <div class="row g-3 small">
+        <div class="col-6 col-md-3">
+          <div class="bg-light rounded-3 p-3">
+            <div class="text-muted">Test Accuracy</div>
+            <div class="fs-5 fw-bold text-success">{{ (ml_meta.metrics.accuracy * 100) | round(2) }}%</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="bg-light rounded-3 p-3">
+            <div class="text-muted">5-Fold CV Accuracy</div>
+            <div class="fs-5 fw-bold text-primary">{{ (ml_meta.metrics.cv_accuracy * 100) | round(2) }}%</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="bg-light rounded-3 p-3">
+            <div class="text-muted">Weighted F1-Score</div>
+            <div class="fs-5 fw-bold text-dark">{{ (ml_meta.metrics.f1_weighted * 100) | round(2) }}%</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="bg-light rounded-3 p-3">
+            <div class="text-muted">Top Feature</div>
+            <div class="fw-bold text-dark text-truncate">
+              {% if ml_meta.top_features %}{{ ml_meta.top_features[0].feature }}{% else %}—{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
     <!-- Scheme Management Table -->
     <div class="sc-card p-4 mb-4">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">

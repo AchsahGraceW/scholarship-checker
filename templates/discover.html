@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Discover Online Scholarships – ScholarConnect{% endblock %}
+
+{% block content %}
+<section class="sc-page-banner">
+  <div class="container">
+    <span class="badge bg-white bg-opacity-25 text-white mb-2 px-3 py-1 rounded-pill">
+      <i class="bi bi-globe2 me-1"></i>Internet-Wide Scholarship Discovery
+    </span>
+    <h1 class="fw-bold h2 mb-1">Discover Any Scholarship Across the Internet</h1>
+    <p class="mb-0">
+      Search live portals (NSP, Karnataka SSP, Buddy4Study, AICTE, International fellowships) or paste
+      any scholarship URL to extract its criteria and evaluate your eligibility with ML.
+    </p>
+  </div>
+</section>
+
+<section class="py-5">
+  <div class="container">
+    <div class="row g-4 mb-4">
+      <div class="col-lg-7">
+        <div class="sc-card p-4 h-100">
+          <h5 class="fw-bold mb-3"><i class="bi bi-search text-primary me-2"></i>Search Live Internet Portals</h5>
+          <form method="GET" action="{{ url_for('discover_online') }}" class="row g-3">
+            <div class="col-12">
+              <label class="form-label small">Keywords / Scholarship Name</label>
+              <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="e.g., Karnataka SSP engineering, Tata scholarship, PhD abroad" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">State</label>
+              <input type="text" name="state" value="{{ state }}" class="form-control" placeholder="e.g., Karnataka" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Category / Caste</label>
+              <input type="text" name="category" value="{{ category }}" class="form-control" placeholder="e.g., OBC 2A, SC, Minority" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Education Level</label>
+              <input type="text" name="education_level" value="{{ education_level }}" class="form-control" placeholder="e.g., Undergraduate" />
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-sc-primary px-4">
+                <i class="bi bi-globe2 me-1"></i>Search Internet
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="sc-card p-4 h-100 bg-light">
+          <h5 class="fw-bold mb-3"><i class="bi bi-link-45deg text-primary me-2"></i>Parse a Specific Scholarship URL</h5>
+          <form method="POST" action="{{ url_for('discover_online') }}" class="d-grid gap-3">
+            <div>
+              <label class="form-label small">Official Scholarship Page URL</label>
+              <input type="url" name="direct_url" value="{{ direct_url }}" class="form-control" placeholder="https://ssp.postmatric.karnataka.gov.in/" required />
+            </div>
+            <button type="submit" class="btn btn-sc-outline">
+              <i class="bi bi-magic me-1"></i>Fetch &amp; Extract Criteria
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    {% if status_info %}
+      <div class="alert {% if status_info.ok %}alert-success{% else %}alert-warning{% endif %} border-0 rounded-3 mb-4">
+        <i class="bi bi-info-circle-fill me-2"></i>{{ status_info.message }}
+      </div>
+    {% endif %}
+
+    {% if evaluated_web %}
+      <h5 class="fw-bold mb-3"><i class="bi bi-cpu text-primary me-2"></i>ML Eligibility Evaluation on Discovered Scholarships</h5>
+      <div class="d-grid gap-3 mb-5">
+        {% for item in evaluated_web %}
+          <div class="sc-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+              <div>
+                <span class="badge {% if item.status == 'Eligible' %}badge-eligible{% elif item.status == 'Partially Eligible' %}badge-potential{% else %}badge-not-eligible{% endif %} rounded-pill px-3 py-1">
+                  {{ item.status }}
+                </span>
+                <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1">ML Confidence: {{ item.ml_confidence }}%</span>
+                <span class="badge bg-info text-dark rounded-pill px-2 py-1">{{ item.scheme.source_portal }}</span>
+              </div>
+              <strong class="text-primary">{{ item.match_score }}% Match</strong>
+            </div>
+            <h5 class="fw-bold mb-1">{{ item.scheme.scheme_name }}</h5>
+            <p class="small text-muted mb-2">{{ item.scheme.short_description }}</p>
+            <p class="small text-dark mb-2">{{ item.remarks }}</p>
+            <div class="d-flex flex-wrap gap-2">
+              <a href="{{ item.scheme.official_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-sc-primary">
+                Open Official Portal <i class="bi bi-box-arrow-up-right ms-1"></i>
+              </a>
+              {% if current_user.is_authenticated and current_user.is_admin %}
+                <form method="POST" action="{{ url_for('admin_import_web_scheme') }}">
+                  <input type="hidden" name="scheme_code" value="{{ item.scheme.scheme_code }}" />
+                  <input type="hidden" name="scheme_name" value="{{ item.scheme.scheme_name }}" />
+                  <input type="hidden" name="provider_name" value="{{ item.scheme.provider_name }}" />
+                  <input type="hidden" name="scheme_type" value="{{ item.scheme.scheme_type }}" />
+                  <input type="hidden" name="short_description" value="{{ item.scheme.short_description }}" />
+                  <input type="hidden" name="benefits_summary" value="{{ item.scheme.benefits_summary }}" />
+                  <input type="hidden" name="eligibility_summary" value="{{ item.scheme.eligibility_summary }}" />
+                  <input type="hidden" name="eligibility_criteria" value="{{ item.scheme.eligibility_criteria }}" />
+                  <input type="hidden" name="max_annual_income" value="{{ item.scheme.max_annual_income or '' }}" />
+                  <input type="hidden" name="min_percentage" value="{{ item.scheme.min_percentage or '' }}" />
+                  <input type="hidden" name="eligible_categories" value="{{ item.scheme.eligible_categories }}" />
+                  <input type="hidden" name="eligible_states" value="{{ item.scheme.eligible_states }}" />
+                  <input type="hidden" name="eligible_education_levels" value="{{ item.scheme.eligible_education_levels }}" />
+                  <input type="hidden" name="eligible_gender" value="{{ item.scheme.eligible_gender }}" />
+                  <input type="hidden" name="granular_rules" value="{{ item.scheme.granular_rules }}" />
+                  <input type="hidden" name="source_portal" value="{{ item.scheme.source_portal }}" />
+                  <input type="hidden" name="official_url" value="{{ item.scheme.official_url }}" />
+                  <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-database-add me-1"></i>Save to Catalog</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% elif results %}
+      <div class="row g-4">
+        {% for ws in results %}
+          <div class="col-md-6">
+            <div class="sc-card p-4 h-100 d-flex flex-column">
+              <div class="d-flex justify-content-between mb-2">
+                <span class="badge bg-info text-dark rounded-pill">{{ ws.scheme_type }}</span>
+                <small class="text-muted">{{ ws.source_portal }}</small>
+              </div>
+              <h5 class="fw-bold mb-1">{{ ws.scheme_name }}</h5>
+              <p class="small text-muted flex-grow-1">{{ ws.short_description }}</p>
+              <div class="small text-primary fw-semibold mb-3">{{ ws.eligibility_summary }}</div>
+              <div class="d-flex flex-wrap gap-2">
+                <a href="{{ ws.official_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-sc-primary">
+                  Visit Official Portal <i class="bi bi-box-arrow-up-right ms-1"></i>
+                </a>
+                <a href="{{ url_for('eligibility') }}" class="btn btn-sm btn-sc-outline">Check My Eligibility</a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

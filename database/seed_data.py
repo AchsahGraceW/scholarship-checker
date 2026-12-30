@@ -24,6 +24,8 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from database.scholarships_catalog import CATALOG_SCHEMES
+
 DEMO_SCHEMES = [
     {
         "scheme_code": "DEMO-NSP-CSSS",
@@ -487,6 +489,8 @@ DEMO_ADMIN = {
     "is_demo_data": True,
 }
 
+ALL_SCHEMES = DEMO_SCHEMES + CATALOG_SCHEMES
+
 
 def seed_database():
     """Create tables (if missing) and seed demo schemes, student, admin, and initial evaluations."""
@@ -498,10 +502,10 @@ def seed_database():
         print("Creating MySQL tables via SQLAlchemy (if they do not exist)...")
         db.create_all()
 
-        # 1. Seed demonstration schemes
+        # 1. Seed demonstration + real-world catalog schemes
         inserted_schemes = 0
         all_schemes = []
-        for item in DEMO_SCHEMES:
+        for item in ALL_SCHEMES:
             existing = Scheme.query.filter_by(scheme_code=item["scheme_code"]).first()
             if existing:
                 all_schemes.append(existing)
